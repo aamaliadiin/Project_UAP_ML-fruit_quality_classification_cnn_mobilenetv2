@@ -105,7 +105,7 @@ def predict(cam_model, img: Image.Image):
 # Cek ringan "foto ini mirip buah yang dikenal atau bukan", tanpa melatih ulang model.
 # model/referensi_fitur.npz berisi fitur MobileNetV2 dari 500 foto data/demo (sudah dinormalisasi).
 # Kemiripan = rata-rata cosine 3 foto referensi paling mirip. Di foto demo (leave-one-out) nilainya
-# paling rendah 0,60, sedangkan wajah, hewan, dan benda lain yang dicoba paling tinggi 0,53.
+# paling rendah 0,60, sedangkan wajah, hewan, dan benda lain yang dicoba paling tinggi 0,53. Batasnya 0,58.
 REF_PATH = MODEL_DIR / "referensi_fitur.npz"
 
 
@@ -405,8 +405,8 @@ BALON = {
 }
 BALON_RAGU = ["Model cuma kenal apel, pisang, jambu biji, jeruk nipis, dan jeruk. Kalau ini memang salah satunya, coba foto ulang dengan cahaya terang dan buahnya di tengah.",
               "Hmm, foto ini kurang mirip dengan buah yang dikenal model. Kalau ini memang buah, foto sekali lagi di tempat yang terang, buahnya di tengah."]
-CATATAN_BUKAN_BUAH = ("Persentase disembunyikan karena foto ini kurang mirip dengan buah yang dikenal. "
-                      "Peluang 10 kelas selalu berjumlah 100%, jadi angka tinggi belum tentu berarti fotonya buah.")
+CATATAN_BUKAN_BUAH = ("Persentase disembunyikan karena hasilnya belum meyakinkan: fotonya kurang mirip buah yang dikenal, "
+                      "atau model ragu memilih kelas. Peluang 10 kelas selalu berjumlah 100%, jadi angkanya mudah disalahartikan.")
 JUDUL_RAGU = "Belum yakin"
 SUB_RAGU = "Mungkin ini bukan buah yang dikenal"
 
@@ -950,7 +950,7 @@ def kartu_hasil(r, tebakan=None):
     baik = r["kondisi"] == "good"
     kalimat = ("Kulitnya kelihatan mulus, belum ada tanda busuk yang menonjol. Aman untuk dijual atau dimakan."
                if baik else "Ada bagian yang kelihatan busuk, memar, atau berjamur. Sebaiknya dipisahkan dari yang masih bagus.")
-    off = 169.6 * (1 - (0 if r["bukan_buah"] else r["keyakinan"]))
+    off = 169.6 * (1 - (0 if r["ragu"] else r["keyakinan"]))
     vs = ""
     if r["asli"]:
         def row(k, v, ok=None):
@@ -978,11 +978,11 @@ def kartu_hasil(r, tebakan=None):
     <div>{judul_hasil}</div>
     <div class="ring"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="track"/>
       <circle cx="32" cy="32" r="27" class="val {'low' if r['ragu'] else ''}" style="stroke-dashoffset:{off:.1f}"/></svg>
-      <span>{'?' if r['bukan_buah'] else pct(r['keyakinan'])}</span></div>
+      <span>{'?' if r['ragu'] else pct(r['keyakinan'])}</span></div>
   </div>
   {balon(r)}{f'<p class="r-sentence">{kalimat}</p>{ragu}' if KALIMAT_LAMA else ''}{vs}
-  {f'<p class="sec">Peluang tiap kelas</p><p class="pct-hide">{CATATAN_BUKAN_BUAH}</p>' if r['bukan_buah'] else f'<p class="sec">Peluang tiap kelas</p><ul class="bars">{bars}</ul>'}
-  <p class="saved">Tersimpan di riwayat · {esc(r['model'])}</p>
+  {f'<p class="sec">Peluang tiap kelas</p><p class="pct-hide">{CATATAN_BUKAN_BUAH}</p>' if r['ragu'] else f'<p class="sec">Peluang tiap kelas</p><ul class="bars">{bars}</ul>'}
+  <p class="saved">Tersimpan di riwayat · {esc(r['model'])}{f" · kemiripan dengan foto buah {r['kemiripan']:.2f}".replace(".", ",") if r.get('kemiripan') is not None else ""}</p>
 </div>"""
 
 
@@ -1022,12 +1022,12 @@ def panel_empat(r, hasil):
                   f'<div class="cmp-head"><b>{esc(h["model"])}</b></div><p class="cmp-data {"ori" if h["ori"] else "aug"}">{data}</p>'
                   f'<div class="cmp-img"><img src="{h["cam"]}" alt="Grad-CAM {esc(h["model"])} {data}"></div>'
                   f'<div class="cmp-verdict">{ikon(lab["fruit"], 26)}<div><p class="r-name">{esc(lab["fruit_id"])}</p>'
-                  f'{vonis(k, h["confidence"], r["bukan_buah"])}</div>'
-                  + ('<p class="cmp-conf"><b>?</b></p></div></div>' if r["bukan_buah"] else
+                  f'{vonis(k, h["confidence"], r["ragu"])}</div>'
+                  + ('<p class="cmp-conf"><b>?</b></p></div></div>' if r["ragu"] else
                      f'<p class="cmp-conf"><b>{pct(h["confidence"], 1)}</b><span>yakin</span></p></div></div>'))
     label = {h["label"] for h in hasil}
-    if r["bukan_buah"]:
-        pesan = ('<b>Foto ini kurang mirip dengan buah yang dikenal.</b> Semua model tetap memilih salah satu dari 10 kelas, '
+    if r["ragu"]:
+        pesan = ('<b>Hasil utama belum yakin.</b> Semua model tetap memilih salah satu dari 10 kelas, '
                  'jadi vonis dan persentasenya disembunyikan. Grad-CAM tetap ditampilkan untuk melihat bagian yang diperhatikan.')
     elif r["ragu"]:
         pesan = ('<b>Hasil utama belum yakin.</b> Lihat keyakinan tiap skenario. Kalau semuanya rendah, '
@@ -1073,8 +1073,8 @@ def kolom_model(nama, label, conf, top3, cam_src, utama, sembunyi=False):
 def panel_banding(r, b):
     sama = b["label"] == r["pred_label"]
     k_sama = LABEL[b["label"]]["quality"] == r["kondisi"]
-    if r["bukan_buah"]:
-        pesan = ('<b>Foto ini kurang mirip dengan buah yang dikenal.</b> Kedua model tetap memilih salah satu dari 10 kelas, '
+    if r["ragu"]:
+        pesan = ('<b>Hasil utama belum yakin.</b> Kedua model tetap memilih salah satu dari 10 kelas, '
                  'jadi vonis dan persentasenya disembunyikan. Grad-CAM tetap ditampilkan untuk melihat bagian yang diperhatikan.')
     elif r["ragu"]:
         pesan = ('<b>Hasil utama belum yakin.</b> Lihat juga keyakinan model pembanding. Kalau dua-duanya rendah, '
@@ -1086,8 +1086,8 @@ def panel_banding(r, b):
         pesan = '<b>Beda pendapat soal jenis buah</b>, tapi sama-sama menilai kondisinya ' + ("masih bagus." if r["kondisi"] == "good" else "sudah busuk.")
     else:
         pesan = '<b>Beda pendapat.</b> Kalau dua model nggak sepakat, sebaiknya foto diulang dengan cahaya lebih terang.'
-    kiri = kolom_model(r["model"], r["pred_label"], r["keyakinan"], r["top3"], to_data_uri(r["cam"]), True, r["bukan_buah"])
-    kanan = kolom_model(b["model"], b["label"], b["confidence"], b["top3"], b["cam"], False, r["bukan_buah"])
+    kiri = kolom_model(r["model"], r["pred_label"], r["keyakinan"], r["top3"], to_data_uri(r["cam"]), True, r["ragu"])
+    kanan = kolom_model(b["model"], b["label"], b["confidence"], b["top3"], b["cam"], False, r["ragu"])
     return (f'<div class="cmp"><div class="cmp-banner {"ok" if sama and not r["ragu"] else "beda"}">{pesan}</div>'
             f'<div class="cmp-grid">{kiri}{kanan}</div>'
             f'<p class="note">Gambar di atas adalah Grad-CAM: makin merah, makin berpengaruh ke keputusan model. '
@@ -1111,7 +1111,7 @@ def polaroid(r, i):
     return (f'<div class="polaroid" style="--tape:{r["warna"]};--r:{rot}deg"><img src="{to_data_uri(r["mini"])}" alt="">'
             + ('<i class="mini-stamp ragu">belum yakin</i>' if r["ragu"] else
                f'<i class="mini-stamp {r["kondisi"]}">{"bagus" if r["kondisi"] == "good" else "busuk"}</i>')
-            + f'<span class="cap">{esc(r["buah"])}{"?" if r["ragu"] else ""}</span><small>{r["jam"]} · {"kurang mirip buah" if r["bukan_buah"] else "yakin " + pct(r["keyakinan"])}{benar}</small></div>')
+            + f'<span class="cap">{esc(r["buah"])}{"?" if r["ragu"] else ""}</span><small>{r["jam"]} · {"kurang mirip buah" if r["bukan_buah"] else ("belum yakin" if r["ragu"] else "yakin " + pct(r["keyakinan"]))}{benar}</small></div>')
 
 
 def foto_compare(r, key):
