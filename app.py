@@ -784,11 +784,14 @@ p, li, label, span { color: var(--ink); }
 .ranting.kiri { left:0; }
 .ranting.kanan { right:0; transform:scaleX(-1); }
 .ranting svg { width:100%; height:auto; overflow:visible; }
-.ranting .ayun { transform-box:view-box; transform-origin:0 0; animation:ayun 7s ease-in-out infinite alternate; }
-.ranting.kanan .ayun { animation-delay:-3.5s; }
+/* goyangan dipasang di <svg> (bukan di dalamnya) supaya dikerjakan kartu grafis, tidak membebani browser */
+.ranting svg { transform-origin:0 0; animation:ayun 7s ease-in-out infinite alternate; will-change:transform; }
+.ranting.kanan svg { animation-delay:-3.5s; }
 @keyframes ayun { from { transform:rotate(-1.8deg); } to { transform:rotate(1.8deg); } }
 @media (min-width: 1360px) { .ranting { display:block; } }
-@media (prefers-reduced-motion: reduce) { .ranting .ayun { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .ranting svg { animation:none; } }
+/* animasi yang sedang tidak terlihat di layar dihentikan sementara (diatur skrip di bawah) */
+.diam, .diam * { animation-play-state:paused !important; }
 /* kebun kecil di bawah halaman Cek foto */
 .kebun { line-height:0; }
 .kebun svg { width:100%; height:170px; display:block; overflow:visible; }
@@ -1959,23 +1962,48 @@ if hal not in HALAMAN:
 
 # ranting pojok dirender sebelum halaman, supaya elemennya tetap sama waktu pindah halaman (animasinya nggak mulai ulang)
 html(ranting())
-# setiap pindah halaman, gulir kembali ke paling atas (iframe ini cuma dimuat ulang kalau halamannya berganti)
+
+# Pindah halaman terjadi langsung di browser, tanpa menunggu server: ketiga halaman selalu dirender,
+# lalu yang tampil diatur oleh atribut data-hal di <html>. Klik menu dicegat sebelum sampai ke Streamlit,
+# jadi tidak ada rerun. Riwayat tetap ikut terbarui karena setiap pengecekan foto merender ulang semua halaman.
+KE_HAL = {"ke_riwayat_hasil": "riwayat", "ke_riwayat_terakhir": "riwayat", "ke_cek_kosong": "cek"}
+sembunyi = " ".join(f'html[data-hal="{a}"] .st-key-hal_{b}' + ("," if True else "") for a in HALAMAN for b in HALAMAN if a != b)
+aktif = ",".join(f'html[data-hal="{a}"] .st-key-nav_{a} .stButton > button' for a in HALAMAN)
+aktif_p = ",".join(f'html[data-hal="{a}"] .st-key-nav_{a} .stButton > button p' for a in HALAMAN)
+baktif = ",".join(f'html[data-hal="{a}"] [data-testid="stPopoverBody"] .st-key-bnav_{a} .stButton > button' for a in HALAMAN)
+baktif_p = ",".join(f'html[data-hal="{a}"] [data-testid="stPopoverBody"] .st-key-bnav_{a} .stButton > button p' for a in HALAMAN)
+st.markdown(
+    "<style>"
+    + sembunyi.rstrip(",") + "{display:none !important;}"
+    # sebelum skrip di browser jalan: pakai halaman dari alamat (?hal=...)
+    + ",".join(f'html:not([data-hal]) .st-key-hal_{b}' for b in HALAMAN if b != hal) + "{display:none !important;}"
+    + f'html:not([data-hal]) .st-key-nav_{hal} .stButton > button,{aktif}' + "{background:var(--ink) !important;border-color:var(--ink) !important;}"
+    + f'html:not([data-hal]) .st-key-nav_{hal} .stButton > button p,{aktif_p}' + "{color:#fff8ec !important;}"
+    + baktif + "{background:#2b241c !important;}" + baktif_p + "{color:#fffaf0 !important;}"
+    + ('html[data-hal="cek"] .kebun-lain, html:not([data-hal="cek"]) .kebun-cek{display:none;}'
+       if True else "")
+    + "</style>", unsafe_allow_html=True)
 components.html(
-    "<script>const w=window.parent;const m=w.document.querySelector('[data-testid=\"stMain\"]');"
-    f"if(w.__halCekBuah!=='{hal}'){{if(w.__halCekBuah!==undefined&&m)m.scrollTo({{top:0}});w.__halCekBuah='{hal}';}}"
-    # langsung gulir ke atas begitu tombol pindah halaman diklik, sebelum isi baru datang
-    # (pendengar dipasang ulang tiap iframe dimuat, karena pendengar dari iframe lama ikut mati)
-    "if(w.__gulirCekBuah)w.document.removeEventListener('click',w.__gulirCekBuah,true);"
-    "w.__gulirCekBuah=e=>{if(e.target.closest('[class*=\"st-key-menu_\"] button,[class*=\"st-key-ke_\"] button')){"
-    "const mm=w.document.querySelector('[data-testid=\"stMain\"]');if(mm)mm.scrollTo({top:0});"
-    # menu yang diklik langsung tampak aktif, tanpa menunggu balasan server
-    "const n=e.target.closest('[class*=\"st-key-nav_\"],[class*=\"st-key-bnav_\"]');"
-    "if(n&&!/_on\\b/.test(n.className)){w.document.querySelectorAll('[class*=\"st-key-nav_\"],[class*=\"st-key-bnav_\"]')"
-    ".forEach(x=>{x.classList.remove('tekan');if(/_on\\b/.test(x.className))x.classList.add('lepas');});"
-    "w.document.querySelectorAll('[class*=\"st-key-nav_\"],[class*=\"st-key-bnav_\"]').forEach(x=>{"
-    "if(x.className.match(/st-key-b?nav_(\\w+?)(_on)?\\b/)[1]===n.className.match(/st-key-b?nav_(\\w+?)(_on)?\\b/)[1])x.classList.add('tekan');});}"
-    "}};"
-    "w.document.addEventListener('click',w.__gulirCekBuah,true);</script>",
+    "<script>const w=window.parent,d=w.document,root=d.documentElement;"
+    f"if(!root.dataset.hal)root.dataset.hal='{hal}';"
+    f"const KE={json.dumps(KE_HAL)};"
+    "if(w.__pindahCekBuah)d.removeEventListener('click',w.__pindahCekBuah,true);"
+    "w.__pindahCekBuah=e=>{const c=e.target.closest('[class*=\"st-key-menu_\"],[class*=\"st-key-ke_\"]');"
+    "if(!c||!e.target.closest('button'))return;"
+    "const m=c.className.match(/st-key-menu_(?:b_)?(cek|riwayat|tentang)\\b/),k=c.className.match(/st-key-(ke_\\w+)/);"
+    "const h=m?m[1]:(k?KE[k[1]]:null);if(!h)return;"
+    "e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();"
+    "root.dataset.hal=h;"
+    "const mm=d.querySelector('[data-testid=\"stMain\"]');if(mm)mm.scrollTo({top:0});"
+    # tutup menu burger kalau sedang terbuka
+    "if(d.querySelector('[data-testid=\"stPopoverBody\"]'))d.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,bubbles:true}));"
+    "};"
+    "d.addEventListener('click',w.__pindahCekBuah,true);"
+    # hentikan animasi kebun, buah melayang, dan ikon upload selama tidak terlihat di layar
+    "if(w.__diamCekBuah)w.__diamCekBuah.disconnect();"
+    "w.__diamCekBuah=new w.IntersectionObserver(es=>es.forEach(x=>x.target.classList.toggle('diam',!x.isIntersecting)));"
+    "const pasang=()=>d.querySelectorAll('.kaki,.basket,.up-icons').forEach(el=>w.__diamCekBuah.observe(el));"
+    "pasang();setTimeout(pasang,1500);</script>",
     height=0)
 
 # kepala halaman: logo di kiri, menu berbentuk pil di kanan
@@ -1987,18 +2015,19 @@ with st.container(key="navbar"):
         with st.container(key="navmenu"):
             menu = st.columns([1, 1, 1.25], gap="small")
             for col, (k, (judul, _)) in zip(menu, HALAMAN.items()):
-                with col.container(key=f"nav_{k}" + ("_on" if k == hal else "")):
+                with col.container(key=f"nav_{k}"):
                     tombol_ke(k, judul, f"menu_{k}")
         # layar sempit: menu dilipat ke tombol burger di samping logo
         with st.container(key="burger"):
-            with st.popover("Menu", icon=":material/menu:", key=f"pop_{hal}"):  # key per halaman: tertutup lagi setelah pindah
+            with st.popover("Menu", icon=":material/menu:", key="pop_menu"):
                 for k, (judul, _) in HALAMAN.items():
-                    with st.container(key=f"bnav_{k}" + ("_on" if k == hal else "")):
+                    with st.container(key=f"bnav_{k}"):
                         tombol_ke(k, judul, f"menu_b_{k}")
 st.session_state.hal_aktif = hal
-with st.container(key=f"hal_{hal}"):
-    HALAMAN[hal][1]()
+for k, (_, isi) in HALAMAN.items():
+    with st.container(key=f"hal_{k}"):
+        isi()
 # kebun + footer selebar layar; pohonnya cuma di halaman Cek foto
-html('<div class="kaki">' + kebun(pohon_tampil=hal == "cek")
+html('<div class="kaki"><div class="kebun-cek">' + kebun(pohon_tampil=True) + '</div><div class="kebun-lain">' + kebun(pohon_tampil=False) + '</div>'
      + '<div class="foot"><div class="foot-in"><span>' + "".join(ikon(k, 22) for k in BUAH) + '</span>'
      'Klasifikasi jenis &amp; kualitas buah · dataset FruitNet · CNN custom dan MobileNetV2 · Grad-CAM</div></div></div>')
