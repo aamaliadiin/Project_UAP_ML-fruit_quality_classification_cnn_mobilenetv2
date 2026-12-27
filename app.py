@@ -466,7 +466,11 @@ p, li, label, span { color: var(--ink); }
   background: rgba(251, 245, 236, .95) !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   border-bottom: 1px solid rgba(120, 90, 50, .10); }
 @media (max-width: 640px) {
-  [data-testid="stLayoutWrapper"]:has(> .st-key-navbar) { padding: 8px 0 6px !important; margin-top: -8px; }
+  /* HP: latar kepala halaman dilebarkan sampai tepi layar, logo dan menu tetap sejajar isi halaman */
+  [data-testid="stLayoutWrapper"]:has(> .st-key-navbar) { padding: 8px 0 6px !important; margin-top: -8px;
+    background: rgb(251, 245, 236) !important; border-bottom: 0;
+    box-shadow: 0 0 0 100vmax rgb(251, 245, 236), 0 1px 0 100vmax rgba(120, 90, 50, .14);
+    clip-path: inset(0 -100vmax -1px -100vmax); }
 }
 .st-key-navbar .brand { margin: 0; }
 [class*="st-key-nav_"] a, [class*="st-key-nav_"] .stButton > button { min-height: 40px; border-radius: 999px !important; justify-content: center; padding: 4px 14px !important; border: 1px solid var(--line); background: var(--paper); }
