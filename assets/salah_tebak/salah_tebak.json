@@ -1,0 +1,60 @@
+{
+ "model": "MobileNetV2",
+ "sumber": "Test set 1.624 foto. Foto dan Grad-CAM dipotong dari assets/17_gradcam_kesalahan_mobilenetv2.png, label dan peluang dari assets/mobilenetv2_contoh_salah.png (keduanya keluaran notebook utama).",
+ "kesalahan": [
+  {
+   "asli": "Pisang - Buruk",
+   "tebakan": "Pisang - Baik",
+   "yakin": 1.0,
+   "jenis": "salah kondisi",
+   "catatan": "Grad-CAM menyala di bagian kuning yang masih mulus. Bercak gelap di ujung pisang hampir tidak diperhatikan.",
+   "foto": "01_foto.jpg",
+   "gradcam": "01_cam.jpg"
+  },
+  {
+   "asli": "Jambu Biji - Baik",
+   "tebakan": "Jeruk - Buruk",
+   "yakin": 0.95,
+   "jenis": "salah jenis dan kondisi",
+   "catatan": "Tiga buah bulat kuning di atas latar biru. Perhatian model melebar ke latar, dan ujung jambu yang gelap terbaca sebagai bercak busuk.",
+   "foto": "02_foto.jpg",
+   "gradcam": "02_cam.jpg"
+  },
+  {
+   "asli": "Jeruk Nipis - Baik",
+   "tebakan": "Jeruk Nipis - Buruk",
+   "yakin": 0.93,
+   "jenis": "salah kondisi",
+   "catatan": "Jeruk nipis yang mulai menguning dengan bintik di kulit. Model banyak melihat sarung tangan dan latar, bukan buahnya.",
+   "foto": "03_foto.jpg",
+   "gradcam": "03_cam.jpg"
+  },
+  {
+   "asli": "Jeruk Nipis - Baik",
+   "tebakan": "Jeruk Nipis - Buruk",
+   "yakin": 0.67,
+   "jenis": "salah kondisi",
+   "catatan": "Buah yang sama dengan foto sebelumnya, diambil dari sudut yang hampir sama. Keyakinan model turun, jadi hasilnya ditandai kurang yakin.",
+   "foto": "04_foto.jpg",
+   "gradcam": "04_cam.jpg"
+  },
+  {
+   "asli": "Jambu Biji - Baik",
+   "tebakan": "Apel - Baik",
+   "yakin": 0.63,
+   "jenis": "salah jenis buah",
+   "catatan": "Kilatan flash membuat jambu tampak hijau pucat dan mengilap seperti apel. Kondisinya tetap terbaca benar.",
+   "foto": "05_foto.jpg",
+   "gradcam": "05_cam.jpg"
+  },
+  {
+   "asli": "Jeruk - Buruk",
+   "tebakan": "Jeruk - Baik",
+   "yakin": 0.51,
+   "jenis": "salah kondisi",
+   "catatan": "Memarnya hanya bercak kecil di sisi kiri. Model ragu, peluangnya cuma sedikit di atas setengah.",
+   "foto": "06_foto.jpg",
+   "gradcam": "06_cam.jpg"
+  }
+ ]
+}

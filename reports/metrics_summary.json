@@ -1,0 +1,38 @@
+{
+  "CNN custom": {
+    "accuracy": 0.9956896551724138,
+    "macro_f1": 0.9957700451281513,
+    "weighted_f1": 0.9956838751041805,
+    "per_class_f1": {
+      "apple_good": 0.9908814589665653,
+      "apple_bad": 0.9969418960244648,
+      "banana_good": 1.0,
+      "banana_bad": 0.9967637540453075,
+      "guava_good": 0.9878787878787879,
+      "guava_bad": 1.0,
+      "lime_good": 1.0,
+      "lime_bad": 0.9967845659163987,
+      "orange_good": 0.9914529914529915,
+      "orange_bad": 0.996996996996997
+    }
+  },
+  "MobileNetV2": {
+    "accuracy": 0.9963054187192119,
+    "macro_f1": 0.9962873123095883,
+    "weighted_f1": 0.9963034568834996,
+    "per_class_f1": {
+      "apple_good": 0.9969788519637462,
+      "apple_bad": 1.0,
+      "banana_good": 0.9968847352024922,
+      "banana_bad": 0.9967637540453075,
+      "guava_good": 0.9939393939393939,
+      "guava_bad": 1.0,
+      "lime_good": 0.9935897435897436,
+      "lime_bad": 0.9935897435897436,
+      "orange_good": 0.9971509971509972,
+      "orange_bad": 0.9939759036144579
+    }
+  },
+  "mcnemar_p_value": 1.0,
+  "best_model": "MobileNetV2"
+}

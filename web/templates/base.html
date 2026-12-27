@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Cek Buah{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% from "_buah.html" import ikon %}
+  <header class="nav">
+    <a class="logo" href="{{ url_for('index') }}">
+      <span class="logo-mark">{{ ikon('orange', 30) }}{{ ikon('apple', 30) }}</span>
+      <span>Cek Buah</span>
+    </a>
+    <nav>
+      {% set ep = request.endpoint %}
+      <a href="{{ url_for('index') }}" class="{{ 'on' if ep == 'index' }}">Cek foto</a>
+      <a href="{{ url_for('riwayat') }}" class="{{ 'on' if ep in ['riwayat', 'detail'] }}">Riwayat</a>
+      <a href="{{ url_for('tentang') }}" class="{{ 'on' if ep == 'tentang' }}">Tentang model</a>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="foot">
+    <span class="foot-fruits">{% for k in BUAH %}{{ ikon(k, 22) }}{% endfor %}</span>
+    Klasifikasi jenis &amp; kualitas buah · dataset FruitNet · CNN custom dan MobileNetV2 · Grad-CAM
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

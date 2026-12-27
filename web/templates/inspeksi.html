@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Pemeriksaan · QC Sortir Buah{% endblock %}
+{% block content %}
+
+{% if not lot %}
+<section class="page-head">
+  <h1>Pemeriksaan</h1>
+  <p class="muted">Setiap pemeriksaan dicatat per lot (satu kiriman / satu keranjang dari pemasok).</p>
+</section>
+
+<div class="grid-2 narrow">
+  <form class="panel" method="post" action="{{ url_for('lot_baru') }}">
+    <h2>Buka lot baru</h2>
+    <label>Kode lot
+      <input name="kode" placeholder="Kosongkan untuk kode otomatis">
+    </label>
+    <label>Pemasok
+      <input name="pemasok" placeholder="mis. KT Sumber Makmur" list="pemasok-list">
+    </label>
+    <label>Jenis buah dalam lot
+      <select name="jenis">
+        <option value="">Campuran / tidak ditentukan</option>
+        {% for k, v in BUAH.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      </select>
+      <small class="muted">Kalau diisi, foto yang terbaca sebagai buah lain akan ditandai untuk cek manual.</small>
+    </label>
+    <label>Petugas
+      <input name="petugas" placeholder="Nama petugas sortir">
+    </label>
+    <button class="btn primary" type="submit">Mulai periksa</button>
+  </form>
+
+  <div class="panel">
+    <h2>Lot yang masih terbuka</h2>
+    {% if lots_terbuka %}
+    <table class="table">
+      <thead><tr><th>Kode</th><th>Pemasok</th><th>Dibuka</th><th></th></tr></thead>
+      <tbody>
+      {% for l in lots_terbuka %}
+        <tr>
+          <td class="mono">{{ l.kode }}</td>
+          <td>{{ l.pemasok or '-' }}</td>
+          <td>{{ l.dibuka[11:16] }} <span class="muted">{{ l.dibuka[:10] }}</span></td>
+          <td><a class="btn small" href="{{ url_for('inspeksi', lot=l.id) }}">Lanjutkan</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">Belum ada lot terbuka.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% else %}
+
+<section class="lot-bar">
+  <div class="lot-info">
+    <div><span class="k">Lot</span><span class="v mono">{{ lot.kode }}</span></div>
+    <div><span class="k">Pemasok</span><span class="v">{{ lot.pemasok or '-' }}</span></div>
+    <div><span class="k">Isi lot</span><span class="v">{{ BUAH.get(lot.jenis, 'Campuran') }}</span></div>
+    <div><span class="k">Petugas</span><span class="v">{{ lot.petugas or '-' }}</span></div>
+    <div><span class="k">Dibuka</span><span class="v">{{ lot.dibuka[11:16] }}</span></div>
+  </div>
+  <div class="lot-actions">
+    {% if lots_terbuka|length > 1 %}
+    <select onchange="location.href='?lot='+this.value" aria-label="Pindah lot">
+      {% for l in lots_terbuka %}<option value="{{ l.id }}" {{ 'selected' if l.id == lot.id }}>{{ l.kode }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <a class="btn small" href="{{ url_for('inspeksi') }}?baru=1" onclick="event.preventDefault(); document.getElementById('dlg-lot').showModal()">Lot baru</a>
+    {% if not lot.ditutup %}
+    <form method="post" action="{{ url_for('lot_tutup', lot_id=lot.id) }}" onsubmit="return confirm('Tutup lot {{ lot.kode }}? Lot yang ditutup tidak bisa ditambah lagi.')">
+      <button class="btn small" type="submit">Tutup lot</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<section class="tally" id="tally">
+  <div><span class="n" data-k="total">{{ rekap.total }}</span><span class="k">Diperiksa</span></div>
+  <div class="ok"><span class="n" data-k="layak">{{ rekap.layak }}</span><span class="k">Layak jual</span></div>
+  <div class="bad"><span class="n" data-k="tidak_layak">{{ rekap.tidak_layak }}</span><span class="k">Tidak layak</span></div>
+  <div class="warn"><span class="n" data-k="cek">{{ rekap.cek }}</span><span class="k">Menunggu keputusan</span></div>
+  <div><span class="n" data-k="reject">{{ rekap.reject|pct }}</span><span class="k">Tingkat tolak</span></div>
+</section>
+
+<div class="work">
+  <div class="work-main">
+    {% if lot.ditutup %}
+      <div class="panel notice">Lot ini sudah ditutup pada {{ lot.ditutup }}. Buka lot baru untuk memeriksa lagi.</div>
+    {% else %}
+    <div class="drop" id="drop">
+      <input type="file" id="file" accept="image/*" multiple hidden>
+      <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+      <div class="drop-text">
+        <strong>Seret foto buah ke sini</strong>
+        <span class="muted">atau</span>
+        <div class="row">
+          <button class="btn primary" type="button" id="btn-file">Pilih foto</button>
+          <button class="btn" type="button" id="btn-cam">Ambil dengan kamera</button>
+          {% if ada_demo %}<button class="btn ghost" type="button" id="btn-demo" title="Ambil foto acak dari data uji (data/demo)">Sampel data uji</button>{% endif %}
+        </div>
+        <small class="muted">Satu foto satu buah, latar polos, cahaya cukup. Bisa pilih banyak foto sekaligus.</small>
+      </div>
+      <div class="progress" id="progress" hidden><div class="bar"></div><span></span></div>
+    </div>
+    <p class="error" id="err" hidden></p>
+    {% endif %}
+
+    <article class="result" id="result" {{ 'hidden' if not rows }}>
+      <div class="result-imgs">
+        <figure><img id="r-img" alt="Foto buah"><figcaption>Foto</figcaption></figure>
+        <figure><img id="r-cam" alt="Peta area yang memengaruhi keputusan"><figcaption>Area yang dinilai <span class="legend"><i></i>rendah<b></b>tinggi</span></figcaption></figure>
+      </div>
+      <div class="result-body">
+        <div class="result-head">
+          <span class="badge big" id="r-status"></span>
+          <span class="muted mono" id="r-no"></span>
+        </div>
+        <dl class="facts">
+          <div><dt>Jenis buah</dt><dd id="r-buah"></dd></div>
+          <div><dt>Kondisi terbaca</dt><dd id="r-kelas"></dd></div>
+          <div><dt>Keyakinan</dt><dd><span id="r-conf"></span><span class="meter"><i id="r-meter"></i></span></dd></div>
+          <div id="r-alasan-wrap"><dt>Perlu dicek karena</dt><dd id="r-alasan"></dd></div>
+          <div id="r-label-wrap"><dt>Label data uji</dt><dd id="r-label"></dd></div>
+        </dl>
+        <details class="alt">
+          <summary>Kemungkinan lain</summary>
+          <ol id="r-top3"></ol>
+        </details>
+        <div class="decide">
+          <span class="muted" id="r-decide-text">Keputusan petugas</span>
+          <div class="row">
+            <button class="btn ok" type="button" data-status="layak">Layak jual <kbd>L</kbd></button>
+            <button class="btn bad" type="button" data-status="tidak_layak">Tidak layak <kbd>T</kbd></button>
+          </div>
+          <input id="r-catatan" placeholder="Catatan (opsional), mis. memar di pangkal">
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <aside class="panel queue">
+    <div class="queue-head">
+      <h2>Hasil di lot ini</h2>
+      <a class="small-link" href="{{ url_for('riwayat', lot=lot.kode) }}">Lihat di riwayat</a>
+    </div>
+    <div class="queue-filter">
+      <button class="chip on" data-f="all">Semua</button>
+      <button class="chip" data-f="cek">Menunggu</button>
+      <button class="chip" data-f="tidak_layak">Tidak layak</button>
+      <button class="chip" data-f="layak">Layak</button>
+    </div>
+    <ul id="queue"></ul>
+    <p class="muted empty" id="queue-empty" {{ 'hidden' if rows }}>Belum ada buah yang diperiksa.</p>
+  </aside>
+</div>
+
+<dialog id="dlg-lot">
+  <form method="post" action="{{ url_for('lot_baru') }}" class="panel">
+    <h2>Buka lot baru</h2>
+    <label>Kode lot <input name="kode" placeholder="Kosongkan untuk kode otomatis"></label>
+    <label>Pemasok <input name="pemasok" value="{{ lot.pemasok or '' }}"></label>
+    <label>Jenis buah dalam lot
+      <select name="jenis">
+        <option value="">Campuran / tidak ditentukan</option>
+        {% for k, v in BUAH.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Petugas <input name="petugas" value="{{ lot.petugas or '' }}"></label>
+    <div class="row end">
+      <button class="btn" type="button" onclick="this.closest('dialog').close()">Batal</button>
+      <button class="btn primary" type="submit">Buka lot</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if lot %}
+<script>
+  window.QC = {
+    lotId: {{ lot.id }},
+    rows: {{ rows|tojson }},
+    urls: {
+      periksa: "{{ url_for('api_periksa') }}",
+      sampel: "{{ url_for('api_sampel') }}",
+      putuskan: "/api/inspeksi/ID/putuskan",
+      detail: "/inspeksi/ID"
+    }
+  };
+</script>
+<script src="{{ url_for('static', filename='inspeksi.js') }}"></script>
+{% endif %}
+{% endblock %}

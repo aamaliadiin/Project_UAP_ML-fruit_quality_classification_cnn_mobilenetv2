@@ -1,0 +1,7 @@
+Label asli,Diprediksi,Jumlah,% dari kesalahan kelas asli,% dari semua kesalahan,Rata-rata confidence
+Jambu Biji - Baik,Jeruk - Baik,2,0.6666666666666666,0.2857142857142857,0.8919500112533569
+Apel - Baik,Apel - Buruk,1,0.5,0.14285714285714285,0.9917895793914795
+Apel - Baik,Jambu Biji - Baik,1,0.5,0.14285714285714285,0.8343555331230164
+Pisang - Buruk,Jeruk Nipis - Buruk,1,1.0,0.14285714285714285,0.5276422500610352
+Jambu Biji - Baik,Apel - Baik,1,0.3333333333333333,0.14285714285714285,0.6067937612533569
+Jeruk - Baik,Jeruk - Buruk,1,1.0,0.14285714285714285,0.5319006443023682

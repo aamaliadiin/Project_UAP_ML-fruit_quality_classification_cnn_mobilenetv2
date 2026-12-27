@@ -1,0 +1,23 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.pdm-python
+# dataset & hasil turunan yang besar
+data/raw/
+data/augmented/
+model/checkpoints/
+model/ori/checkpoints/
+*.zip
+*.extracted
+# data/demo/, data/splits/, model/, assets/, reports/ sengaja DI-commit (dipakai web & README)
+# riwayat versi Streamlit (dibuat otomatis saat app.py dijalankan)
+data/riwayat_streamlit/
+# riwayat versi Flask (dibuat otomatis saat web dijalankan)
+web/instance/
+# file pribadi di laptop, tidak ikut ke GitHub
+app_v*_backup.py
+sel_tempel/
+# notebook lama tanpa output (cadangan, hanya di laptop)
+source_code/cadangan_lokal/
+source_code/fruit_quality_classification1.ipynb
+source_code/fruit_quality_classification2.ipynb

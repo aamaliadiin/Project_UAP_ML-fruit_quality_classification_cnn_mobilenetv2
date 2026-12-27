@@ -1,0 +1,12 @@
+label,train (asli saja),val,test
+apple_good,769,165,165
+apple_bad,764,164,163
+banana_good,744,159,160
+banana_bad,726,156,155
+guava_good,771,165,166
+guava_bad,755,162,162
+lime_good,731,156,157
+lime_bad,725,155,155
+orange_good,816,175,175
+orange_bad,776,167,166
+TOTAL,7577,1624,1624

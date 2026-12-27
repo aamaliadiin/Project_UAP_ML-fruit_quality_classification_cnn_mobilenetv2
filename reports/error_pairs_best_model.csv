@@ -1,0 +1,6 @@
+Label sebenarnya,Diprediksi sebagai,Jumlah,% dari kelas,Jenis
+Jeruk Nipis - Baik,Jeruk Nipis - Buruk,2,0.012738853503184714,salah kualitas
+Pisang - Buruk,Pisang - Baik,1,0.0064516129032258064,salah kualitas
+Jambu Biji - Baik,Apel - Baik,1,0.006024096385542169,salah jenis buah
+Jambu Biji - Baik,Jeruk - Buruk,1,0.006024096385542169,salah buah & kualitas
+Jeruk - Buruk,Jeruk - Baik,1,0.006024096385542169,salah kualitas

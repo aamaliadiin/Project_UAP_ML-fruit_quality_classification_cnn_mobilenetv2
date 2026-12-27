@@ -1,0 +1,3 @@
+Model,Benar hanya saat asli saja,Benar hanya saat + augmentasi,p-value,Kesimpulan
+CNN custom,1,7,0.0703125,Tidak signifikan
+MobileNetV2,1,3,0.625,Tidak signifikan

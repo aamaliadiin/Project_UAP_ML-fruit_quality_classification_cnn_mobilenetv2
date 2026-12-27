@@ -1,0 +1,3 @@
+Model,Optimizer,Loss,Learning rate,Epoch maksimum,Epoch terpakai,Batch size,Strategi,Total parameter,Parameter trainable
+CNN custom,Adam,sparse_categorical_crossentropy,0.001,40,40,32,"Dilatih dari nol, EarlyStopping + ReduceLROnPlateau",1168362,1166506
+MobileNetV2,Adam,sparse_categorical_crossentropy,0.001 (fase 1) → 1e-05 (fase 2),25,25,32,Fase 1 backbone beku; fase 2 fine-tuning mulai block_13_expand (BN tetap beku),2270794,1676170

@@ -1,0 +1,90 @@
+{
+  "keterangan": "Eksperimen data asli saja vs asli + augmentasi, test set sama (data/splits/test.csv)",
+  "jumlah_test": 1624,
+  "skenario": {
+    "CNN custom | asli saja": {
+      "accuracy": 0.9919950738916257,
+      "macro_f1": 0.9921469637356515,
+      "weighted_f1": 0.9920004991033573,
+      "per_class_f1": {
+        "apple_good": 0.9878787878787879,
+        "apple_bad": 0.9939024390243902,
+        "banana_good": 1.0,
+        "banana_bad": 0.9967637540453075,
+        "guava_good": 0.9819277108433735,
+        "guava_bad": 0.9969230769230769,
+        "lime_good": 0.9935897435897436,
+        "lime_bad": 0.9967637540453075,
+        "orange_good": 0.9859154929577465,
+        "orange_bad": 0.9878048780487805
+      }
+    },
+    "MobileNetV2 | asli saja": {
+      "accuracy": 0.9950738916256158,
+      "macro_f1": 0.9950865990714695,
+      "weighted_f1": 0.9950736324085779,
+      "per_class_f1": {
+        "apple_good": 0.9939393939393939,
+        "apple_bad": 0.9938650306748467,
+        "banana_good": 0.9968847352024922,
+        "banana_bad": 0.9967637540453075,
+        "guava_good": 0.9969788519637462,
+        "guava_bad": 1.0,
+        "lime_good": 0.9935897435897436,
+        "lime_bad": 0.9935897435897436,
+        "orange_good": 0.9943181818181818,
+        "orange_bad": 0.9909365558912386
+      }
+    },
+    "CNN custom | asli + augmentasi": {
+      "accuracy": 0.9956896551724138,
+      "macro_f1": 0.9957700451281513,
+      "weighted_f1": 0.9956838751041805,
+      "per_class_f1": {
+        "apple_good": 0.9908814589665653,
+        "apple_bad": 0.9969418960244648,
+        "banana_good": 1.0,
+        "banana_bad": 0.9967637540453075,
+        "guava_good": 0.9878787878787879,
+        "guava_bad": 1.0,
+        "lime_good": 1.0,
+        "lime_bad": 0.9967845659163987,
+        "orange_good": 0.9914529914529915,
+        "orange_bad": 0.996996996996997
+      }
+    },
+    "MobileNetV2 | asli + augmentasi": {
+      "accuracy": 0.9963054187192119,
+      "macro_f1": 0.9962873123095883,
+      "weighted_f1": 0.9963034568834996,
+      "per_class_f1": {
+        "apple_good": 0.9969788519637462,
+        "apple_bad": 1.0,
+        "banana_good": 0.9968847352024922,
+        "banana_bad": 0.9967637540453075,
+        "guava_good": 0.9939393939393939,
+        "guava_bad": 1.0,
+        "lime_good": 0.9935897435897436,
+        "lime_bad": 0.9935897435897436,
+        "orange_good": 0.9971509971509972,
+        "orange_bad": 0.9939759036144579
+      }
+    }
+  },
+  "mcnemar": [
+    {
+      "Model": "CNN custom",
+      "Benar hanya saat asli saja": 1,
+      "Benar hanya saat + augmentasi": 7,
+      "p-value": 0.0703125,
+      "Kesimpulan": "Tidak signifikan"
+    },
+    {
+      "Model": "MobileNetV2",
+      "Benar hanya saat asli saja": 1,
+      "Benar hanya saat + augmentasi": 3,
+      "p-value": 0.625,
+      "Kesimpulan": "Tidak signifikan"
+    }
+  ]
+}

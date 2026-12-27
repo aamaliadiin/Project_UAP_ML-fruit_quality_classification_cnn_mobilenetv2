@@ -1,0 +1,7 @@
+# Dependensi untuk deploy (Docker / Hugging Face Spaces, Linux CPU).
+# Untuk jalan lokal di laptop cukup: python -m pdm add flask
+flask>=3.0
+gunicorn>=22.0
+tensorflow-cpu>=2.16,<2.23
+numpy>=1.26
+pillow>=10.0

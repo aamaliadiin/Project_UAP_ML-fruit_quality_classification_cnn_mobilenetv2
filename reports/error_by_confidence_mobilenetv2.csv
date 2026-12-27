@@ -1,0 +1,4 @@
+Tingkat confidence,Jumlah kesalahan,Persentase
+Rendah (< 0.6),1,0.16666666666666666
+Sedang (0.6–0.8),2,0.3333333333333333
+Tinggi (≥ 0.8),3,0.5

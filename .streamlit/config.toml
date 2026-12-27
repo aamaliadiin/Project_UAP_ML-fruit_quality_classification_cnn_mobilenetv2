@@ -1,0 +1,14 @@
+# Tema untuk versi Streamlit (app.py). Tidak dipakai oleh versi Flask.
+[theme]
+base = "light"
+primaryColor = "#2c2620"
+backgroundColor = "#fbf5ec"
+secondaryBackgroundColor = "#f3ebdf"
+textColor = "#2c2620"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

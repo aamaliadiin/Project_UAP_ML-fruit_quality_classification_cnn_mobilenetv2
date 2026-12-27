@@ -1,0 +1,7 @@
+# Paket untuk MENJALANKAN aplikasi Streamlit (app.py), juga dipakai Streamlit Community Cloud saat deploy.
+# Untuk menjalankan notebook (training, LIME, dll.) pakai PDM: python -m pdm install
+streamlit>=1.40
+tensorflow-cpu>=2.16,<2.23
+keras>=3.0
+numpy>=1.26
+pillow>=10.0

@@ -1,0 +1,95 @@
+{
+  "num_classes": 10,
+  "classes": [
+    {
+      "index": 0,
+      "label": "apple_good",
+      "fruit": "apple",
+      "quality": "good",
+      "fruit_id": "Apel",
+      "quality_id": "Baik",
+      "display_name": "Apel - Baik"
+    },
+    {
+      "index": 1,
+      "label": "apple_bad",
+      "fruit": "apple",
+      "quality": "bad",
+      "fruit_id": "Apel",
+      "quality_id": "Buruk",
+      "display_name": "Apel - Buruk"
+    },
+    {
+      "index": 2,
+      "label": "banana_good",
+      "fruit": "banana",
+      "quality": "good",
+      "fruit_id": "Pisang",
+      "quality_id": "Baik",
+      "display_name": "Pisang - Baik"
+    },
+    {
+      "index": 3,
+      "label": "banana_bad",
+      "fruit": "banana",
+      "quality": "bad",
+      "fruit_id": "Pisang",
+      "quality_id": "Buruk",
+      "display_name": "Pisang - Buruk"
+    },
+    {
+      "index": 4,
+      "label": "guava_good",
+      "fruit": "guava",
+      "quality": "good",
+      "fruit_id": "Jambu Biji",
+      "quality_id": "Baik",
+      "display_name": "Jambu Biji - Baik"
+    },
+    {
+      "index": 5,
+      "label": "guava_bad",
+      "fruit": "guava",
+      "quality": "bad",
+      "fruit_id": "Jambu Biji",
+      "quality_id": "Buruk",
+      "display_name": "Jambu Biji - Buruk"
+    },
+    {
+      "index": 6,
+      "label": "lime_good",
+      "fruit": "lime",
+      "quality": "good",
+      "fruit_id": "Jeruk Nipis",
+      "quality_id": "Baik",
+      "display_name": "Jeruk Nipis - Baik"
+    },
+    {
+      "index": 7,
+      "label": "lime_bad",
+      "fruit": "lime",
+      "quality": "bad",
+      "fruit_id": "Jeruk Nipis",
+      "quality_id": "Buruk",
+      "display_name": "Jeruk Nipis - Buruk"
+    },
+    {
+      "index": 8,
+      "label": "orange_good",
+      "fruit": "orange",
+      "quality": "good",
+      "fruit_id": "Jeruk",
+      "quality_id": "Baik",
+      "display_name": "Jeruk - Baik"
+    },
+    {
+      "index": 9,
+      "label": "orange_bad",
+      "fruit": "orange",
+      "quality": "bad",
+      "fruit_id": "Jeruk",
+      "quality_id": "Buruk",
+      "display_name": "Jeruk - Buruk"
+    }
+  ]
+}

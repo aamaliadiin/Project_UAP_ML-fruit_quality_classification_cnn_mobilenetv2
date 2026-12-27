@@ -1,0 +1,36 @@
+{
+  "project": "Fruit Type and Quality Classification (FruitNet, 10 kelas)",
+  "created_at": "2026-12-18T02:16:22",
+  "tensorflow_version": "2.22.0",
+  "keras_version": "3.12.4",
+  "input": {
+    "height": 224,
+    "width": 224,
+    "channels": 3,
+    "color_mode": "RGB",
+    "dtype": "float32",
+    "pixel_range": [
+      0,
+      255
+    ],
+    "resize": "bilinear",
+    "note": "Kirim piksel RGB mentah 0-255 berukuran 224x224. Normalisasi sudah ada di dalam model."
+  },
+  "best_model": "mobilenetv2_fruitnet.keras",
+  "models": {
+    "CNN custom": {
+      "file": "cnn_fruitnet.keras",
+      "gradcam_layer": "last_conv",
+      "test_accuracy": 0.9957,
+      "macro_f1": 0.9958
+    },
+    "MobileNetV2": {
+      "file": "mobilenetv2_fruitnet.keras",
+      "gradcam_layer": "out_relu",
+      "test_accuracy": 0.9963,
+      "macro_f1": 0.9963
+    }
+  },
+  "label_map": "label_map.json",
+  "suggested_confidence_threshold": 0.7
+}

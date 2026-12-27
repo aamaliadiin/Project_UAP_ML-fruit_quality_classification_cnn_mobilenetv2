@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_buah.html" import ikon %}
+{% block title %}Riwayat · Cek Buah{% endblock %}
+{% block content %}
+<section class="page-title">
+  <p class="kicker">Riwayat</p>
+  {% if stat.total %}
+  <h1>{{ stat.total }} buah sudah dicek</h1>
+  <p class="lead"><b class="c-good">{{ stat.baik }}</b> masih bagus, <b class="c-bad">{{ stat.buruk }}</b> sudah busuk.
+    {% if stat.ragu %}{{ stat.ragu }} di antaranya hasilnya kurang meyakinkan.{% endif %}</p>
+  {% else %}
+  <h1>Belum ada yang dicek</h1>
+  <p class="lead">Riwayat akan terisi setelah kamu mengecek foto. <a class="link" href="{{ url_for('index') }}">Mulai cek foto</a></p>
+  {% endif %}
+</section>
+
+{% if stat.total %}
+<section class="fruit-stats">
+  {% for k, nama in BUAH.items() %}
+  {% set b = per_buah|selectattr('nama', 'equalto', nama)|first %}
+  <a class="fstat {{ 'on' if buah == k }} {{ 'empty' if not b }}" href="{{ url_for('riwayat', buah=(None if buah == k else k), kondisi=kondisi or None) }}" style="--fruit: {{ WARNA[k] }}">
+    {{ ikon(k, 44) }}
+    <span class="fname">{{ nama }}</span>
+    {% if b %}
+    <span class="fnum">{{ b.total }}</span>
+    <span class="fsplit"><i class="good" style="flex: {{ b.baik }}"></i><i class="bad" style="flex: {{ b.buruk }}"></i></span>
+    <small>{{ b.baik }} bagus · {{ b.buruk }} busuk</small>
+    {% else %}
+    <span class="fnum">0</span><small>belum ada</small>
+    {% endif %}
+  </a>
+  {% endfor %}
+</section>
+
+<div class="filter-row">
+  <div class="chips">
+    <a class="chip {{ 'on' if not kondisi }}" href="{{ url_for('riwayat', buah=buah or None) }}">Semua</a>
+    <a class="chip good {{ 'on' if kondisi == 'good' }}" href="{{ url_for('riwayat', buah=buah or None, kondisi='good') }}">Masih bagus</a>
+    <a class="chip bad {{ 'on' if kondisi == 'bad' }}" href="{{ url_for('riwayat', buah=buah or None, kondisi='bad') }}">Sudah busuk</a>
+  </div>
+  <span class="muted">{{ n }} foto{% if buah %} · {{ BUAH[buah] }}{% endif %}</span>
+</div>
+
+{% for tanggal, rows in hari.items() %}
+<section class="day">
+  <h3>{{ tanggal|tgl }}</h3>
+  <div class="polaroids wall">
+    {% for r in rows %}
+    <a class="polaroid" href="{{ url_for('detail', cid=r.id, dari='riwayat') }}" style="--tape: {{ r.warna }}">
+      <img src="{{ r.img }}" alt="" loading="lazy">
+      <i class="mini-stamp {{ r.kondisi }}">{{ 'bagus' if r.kondisi == 'good' else 'busuk' }}</i>
+      <span class="cap">{{ r.buah }}</span>
+      <small>{{ r.jam }} · yakin {{ r.keyakinan|pct }}{% if r.ragu %} · ragu{% endif %}{% if r.benar is not none %} · {{ 'sesuai label' if r.benar else 'meleset' }}{% endif %}</small>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="muted">Nggak ada yang cocok dengan filter ini.</p>
+{% endfor %}
+
+<form class="danger-zone" method="post" action="{{ url_for('riwayat_hapus') }}" onsubmit="return confirm('Hapus semua riwayat dan fotonya? Ini tidak bisa dibatalkan.')">
+  <button class="btn quiet" type="submit">Hapus semua riwayat</button>
+</form>
+{% endif %}
+{% endblock %}

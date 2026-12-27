@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_buah.html" import ikon %}
+{% block title %}{{ r.buah }} · Cek Buah{% endblock %}
+{% block content %}
+{% set kb = kembali if kembali is defined else (url_for('riwayat'), 'Kembali ke riwayat') %}
+<div class="detail-bar">
+  <a class="btn-back" id="btn-back" href="{{ kb[0] }}" title="{{ kb[1] }}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Kembali</a>
+  <span class="muted">{{ r.buah }} · dicek {{ r.tanggal|tgl }}, {{ r.jam }}</span>
+</div>
+
+<section class="checker">
+  <div class="photo-side">
+    <div class="frame">
+      <div class="drop static">
+        <div class="compare" id="compare" style="--x: 50%">
+          <img src="{{ r.img }}" alt="Foto buah">
+          <div class="cam-layer"><img src="{{ r.cam }}" alt="Grad-CAM"></div>
+          <div class="handle"><span></span></div>
+          <input type="range" id="slider" min="0" max="100" value="50" aria-label="Geser untuk melihat Grad-CAM">
+        </div>
+        <div class="stamp {{ r.kondisi }} still">{{ 'Bagus' if r.kondisi == 'good' else 'Busuk' }}</div>
+      </div>
+    </div>
+    <p class="hint">Sisi kiri garis: Grad-CAM (makin merah makin berpengaruh). Sisi kanan: foto asli. Geser garisnya untuk membandingkan.</p>
+  </div>
+
+  <article class="result" style="--fruit: {{ r.warna }}">
+    <div class="result-top">
+      <div class="r-icon">{{ ikon(r.buah_key, 56) }}</div>
+      <div>
+        <p class="r-name">{{ r.buah }}</p>
+        <p class="r-verdict {{ r.kondisi }}">{{ 'Masih bagus' if r.kondisi == 'good' else 'Sudah busuk' }}</p>
+      </div>
+      <div class="ring">
+        <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="track"/><circle cx="32" cy="32" r="27" class="val {{ 'low' if r.ragu }}" style="stroke-dasharray: 169.6; stroke-dashoffset: {{ 169.6 * (1 - r.keyakinan) }}"/></svg>
+        <span>{{ r.keyakinan|pct }}</span>
+      </div>
+    </div>
+    {% if r.ragu %}<p class="warn">Model kurang yakin sama foto ini.</p>{% endif %}
+    {% if r.asli %}
+    <div class="versus">
+      <div><span>Label asli</span><b>{{ r.asli.display_name }}</b><i></i></div>
+      <div><span>Model</span><b>{{ r.buah }} - {{ 'Baik' if r.kondisi == 'good' else 'Buruk' }}</b><i class="{{ 'ok' if r.benar else 'miss' }}">{{ 'benar' if r.benar else 'meleset' }}</i></div>
+    </div>
+    {% endif %}
+    <h3>Peluang tiap kelas</h3>
+    <ul class="bars">
+      {% for t in r.top3 %}
+      <li><span>{{ t.label }}</span><div class="bar"><i style="width: {{ (t.p * 100)|round(1) }}%"></i></div><em>{{ '<1%' if t.p < 0.01 else t.p|pct }}</em></li>
+      {% endfor %}
+    </ul>
+    <dl class="meta">
+      <dt>Waktu</dt><dd>{{ r.tanggal|tgl }}, {{ r.jam }}</dd>
+      <dt>Nama file</dt><dd>{{ r.nama_file }}</dd>
+      <dt>Sumber</dt><dd>{{ 'Foto contoh dari data uji' if r.sumber == 'contoh' else 'Diunggah' }}</dd>
+      <dt>Model</dt><dd>{{ r.model }}</dd>
+    </dl>
+  </article>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  // kalau datang dari halaman web ini sendiri, pakai "back" bawaan browser
+  // supaya posisi scroll di halaman sebelumnya ikut kembali
+  document.getElementById('btn-back').addEventListener('click', (e) => {
+    if (document.referrer.startsWith(location.origin) && history.length > 1) {
+      e.preventDefault();
+      history.back();
+    }
+  });
+  document.getElementById('slider').addEventListener('input', (e) =>
+    document.getElementById('compare').style.setProperty('--x', e.target.value + '%'));
+</script>
+{% endblock %}

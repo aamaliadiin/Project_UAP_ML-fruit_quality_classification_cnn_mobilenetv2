@@ -1,0 +1,13 @@
+.venv/
+**/__pycache__/
+.ipynb_checkpoints/
+data/raw/
+data/augmented/
+data/splits/
+model/checkpoints/
+model/*.tflite
+source_code/
+assets/
+web/instance/
+*.zip
+*.extracted

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% from "_buah.html" import ikon %}
+{% block content %}
+<section class="hero">
+  <div class="hero-text">
+    <p class="kicker">Klasifikasi jenis &amp; kualitas buah</p>
+    <h1>Masih segar,<br>atau sudah <span class="scribble">lewat</span>?</h1>
+    {% set nama = BUAH.values()|map('lower')|list %}
+    <p class="lead">Foto satu buah, lalu lihat jenisnya, kondisinya, dan bagian mana yang bikin model yakin. Bisa untuk {{ nama[:-1]|join(', ') }}, dan {{ nama[-1] }}.</p>
+    <a class="btn big" href="#cek">Mulai cek</a>
+  </div>
+  <div class="basket" aria-hidden="true">
+    {% for k in BUAH %}
+    <span class="float f{{ loop.index }}">{{ ikon(k, 92) }}</span>
+    {% endfor %}
+    <span class="basket-shadow"></span>
+  </div>
+</section>
+
+<section class="checker" id="cek">
+  <div class="photo-side">
+    <div class="frame" id="frame">
+      <div class="drop" id="drop">
+        <input type="file" id="file" accept="image/*" hidden>
+        <div class="drop-empty" id="drop-empty">
+          <div class="drop-icons">{% for k in BUAH %}{{ ikon(k, 30) }}{% endfor %}</div>
+          <p><strong>Tarik foto ke sini</strong><br>atau klik untuk pilih dari perangkat</p>
+        </div>
+        <div class="compare" id="compare" hidden>
+          <img id="img-photo" alt="Foto yang dicek">
+          <div class="cam-layer" id="cam-layer"><img id="img-cam" alt="Grad-CAM"></div>
+          <div class="handle" id="handle"><span></span></div>
+          <input type="range" id="slider" min="0" max="100" value="0" aria-label="Geser untuk melihat Grad-CAM">
+        </div>
+        <div class="scan" id="scan" hidden><i></i><span>Lagi diperhatikan…</span></div>
+        <div class="stamp" id="stamp" hidden></div>
+      </div>
+    </div>
+    <p class="hint" id="hint" hidden>Geser garisnya ke kanan untuk lihat bagian yang paling diperhatikan model. Makin merah, makin berpengaruh.</p>
+  </div>
+
+  <div class="result-side">
+    <div class="result-empty" id="result-empty">
+      <h2>Hasilnya nanti muncul di sini</h2>
+      <ol class="tips">
+        <li><span><b>Satu buah</b> per foto, taruh di tengah.</span></li>
+        <li><span><b>Cahaya cukup</b>, latarnya polos kalau bisa.</span></li>
+        <li><span><b>Bagian yang memar</b> hadapkan ke kamera.</span></li>
+      </ol>
+      <p class="muted">Nggak ada foto? Pakai contoh di bawah.</p>
+    </div>
+
+    <div class="guess" id="guess" hidden>
+      <p class="kicker">Tebak dulu</p>
+      <h2>Menurut kamu buah ini gimana?</h2>
+      <div class="guess-btns">
+        <button class="choice good" type="button" data-g="good">Masih bagus</button>
+        <button class="choice bad" type="button" data-g="bad">Sudah busuk</button>
+      </div>
+      <button class="link-btn" type="button" id="btn-upload2">atau unggah foto sendiri</button>
+    </div>
+
+    <article class="result" id="result" hidden>
+      <div class="result-top">
+        <div class="r-icon" id="r-icon"></div>
+        <div>
+          <p class="r-name" id="r-name"></p>
+          <p class="r-verdict" id="r-verdict"></p>
+        </div>
+        <div class="ring" title="Tingkat keyakinan model">
+          <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="track"/><circle cx="32" cy="32" r="27" class="val" id="ring-val"/></svg>
+          <span id="ring-num">0%</span>
+        </div>
+      </div>
+      <p class="r-sentence" id="r-sentence"></p>
+      <p class="warn" id="r-ragu" hidden>Model kurang yakin sama foto ini. Coba foto ulang dengan cahaya lebih terang dan buah di tengah.</p>
+      <div class="versus" id="versus" hidden></div>
+
+      <h3>Peluang tiap kelas</h3>
+      <ul class="bars" id="r-top3"></ul>
+      <div class="result-actions">
+        <button class="btn" type="button" id="btn-again">Mulai lagi</button>
+        <span class="saved">Tersimpan di riwayat · <a class="link" id="r-link" href="#">lihat detail</a></span>
+        <span class="model-name" id="r-model"></span>
+      </div>
+    </article>
+    <p class="error" id="err" hidden></p>
+  </div>
+</section>
+
+{% if contoh %}
+<section class="samples">
+  <div class="section-head">
+    <div>
+      <h2>Coba pakai foto contoh</h2>
+      <p class="sub">Diambil acak dari data uji, jadi belum pernah dilihat model waktu latihan.</p>
+    </div>
+    <div class="sample-tools">
+      <label class="switch"><input type="checkbox" id="guess-mode"><span></span>Mode tebak-tebakan</label>
+      <a class="link" href="{{ url_for('index') }}#contoh">Ganti contoh</a>
+    </div>
+  </div>
+  <div class="score" id="score" hidden>
+    <div><b id="sc-you">0</b><span>tebakanmu benar</span></div>
+    <div class="vs">vs</div>
+    <div><b id="sc-model">0</b><span>model benar</span></div>
+    <div class="of">dari <b id="sc-n">0</b> foto</div>
+    <button class="link-btn" type="button" id="sc-reset">ulang</button>
+  </div>
+  <div class="sample-row" id="contoh">
+    {% for c in contoh %}
+    <button type="button" class="sample" data-path="{{ c.path }}" title="Cek foto ini">
+      <img src="{{ c.url }}" alt="Contoh foto buah" loading="lazy">
+    </button>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="recent" id="barusan" {{ 'hidden' if not terakhir }}>
+  <div class="section-head">
+    <h2>Barusan dicek</h2>
+    <a class="link" href="{{ url_for('riwayat') }}">Semua riwayat</a>
+  </div>
+  <div class="polaroids" id="recent-list">
+    {% for r in terakhir %}
+    <a class="polaroid" href="{{ url_for('detail', cid=r.id, dari='beranda') }}" style="--tape: {{ r.warna }}">
+      <img src="{{ r.img }}" alt="" loading="lazy">
+      <i class="mini-stamp {{ r.kondisi }}">{{ 'bagus' if r.kondisi == 'good' else 'busuk' }}</i>
+      <span class="cap">{{ r.buah }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<template id="icons">
+  {% for k in BUAH %}<div data-k="{{ k }}">{{ ikon(k, 56) }}</div>{% endfor %}
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.CEK = { cek: "{{ url_for('api_cek') }}", contoh: "{{ url_for('api_contoh') }}" };
+</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Ringkasan harian · QC Sortir Buah{% endblock %}
+{% block content %}
+<section class="page-head with-tools">
+  <div>
+    <h1>Ringkasan harian</h1>
+    <p class="muted">Rekap hasil sortir untuk laporan akhir shift.</p>
+  </div>
+  <form method="get" class="row">
+    <input type="date" name="tanggal" value="{{ tgl }}" onchange="this.form.submit()">
+    <a class="btn small" href="{{ url_for('riwayat_csv', dari=tgl, sampai=tgl) }}">Unduh CSV</a>
+    <button class="btn small" type="button" onclick="window.print()">Cetak</button>
+  </form>
+</section>
+
+{% if not rekap.total %}
+  <div class="panel"><p class="muted">Tidak ada pemeriksaan pada tanggal {{ tgl }}.</p></div>
+{% else %}
+
+<section class="tally">
+  <div><span class="n">{{ rekap.total }}</span><span class="k">Buah diperiksa</span></div>
+  <div class="ok"><span class="n">{{ rekap.layak }}</span><span class="k">Layak jual</span></div>
+  <div class="bad"><span class="n">{{ rekap.tidak_layak }}</span><span class="k">Tidak layak</span></div>
+  <div class="warn"><span class="n">{{ rekap.cek }}</span><span class="k">Belum diputuskan</span></div>
+  <div><span class="n">{{ rekap.reject|pct }}</span><span class="k">Tingkat tolak</span></div>
+</section>
+
+{% if perlu_keputusan %}
+<div class="panel notice warn-line">
+  <strong>{{ perlu_keputusan|length }} buah belum diputuskan.</strong>
+  Selesaikan sebelum laporan ditutup:
+  {% for r in perlu_keputusan[:8] %}<a class="mono" href="{{ url_for('detail', iid=r.id) }}">No. {{ r.id }}</a>{{ ',' if not loop.last }} {% endfor %}
+  {% if perlu_keputusan|length > 8 %}dan lainnya.{% endif %}
+</div>
+{% endif %}
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Per jenis buah</h2>
+    <table class="table">
+      <thead><tr><th>Jenis</th><th class="num">Diperiksa</th><th class="num">Layak</th><th class="num">Tidak layak</th><th class="num">Belum</th><th>Tingkat tolak</th></tr></thead>
+      <tbody>
+      {% for b in per_buah %}
+        <tr>
+          <td>{{ b.nama }}</td>
+          <td class="num">{{ b.total }}</td>
+          <td class="num">{{ b.layak }}</td>
+          <td class="num">{{ b.tidak_layak }}</td>
+          <td class="num">{{ b.cek or '' }}</td>
+          <td><div class="hbar"><i style="width: {{ ((b.reject or 0) * 100)|round(1) }}%"></i><span>{{ b.reject|pct }}</span></div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Per pemasok</h2>
+    <p class="muted small">Diurutkan dari tingkat tolak tertinggi. Bahan untuk evaluasi pemasok.</p>
+    <table class="table">
+      <thead><tr><th>Pemasok</th><th class="num">Diperiksa</th><th class="num">Tidak layak</th><th>Tingkat tolak</th></tr></thead>
+      <tbody>
+      {% for p in per_pemasok %}
+        <tr>
+          <td>{{ p.nama }}</td>
+          <td class="num">{{ p.total }}</td>
+          <td class="num">{{ p.tidak_layak }}</td>
+          <td><div class="hbar"><i style="width: {{ ((p.reject or 0) * 100)|round(1) }}%"></i><span>{{ p.reject|pct }}</span></div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Per lot</h2>
+    <table class="table">
+      <thead><tr><th>Lot</th><th>Isi</th><th>Pemasok</th><th class="num">Diperiksa</th><th class="num">Tolak</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for l in per_lot %}
+        <tr>
+          <td class="mono"><a href="{{ url_for('riwayat', lot=l.lot.kode) }}">{{ l.lot.kode or '-' }}</a></td>
+          <td>{{ l.jenis }}</td>
+          <td>{{ l.lot.pemasok or '-' }}</td>
+          <td class="num">{{ l.total }}</td>
+          <td class="num">{{ l.reject|pct }}</td>
+          <td>{% if l.lot.ditutup %}<span class="tag">ditutup {{ l.lot.ditutup[11:16] }}</span>{% else %}<a class="tag open" href="{{ url_for('inspeksi', lot=l.lot.id) }}">terbuka</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Volume per jam</h2>
+    <div class="cols">
+      {% for j in per_jam %}
+      <div class="col" title="{{ j.jam }}: {{ j.total }} diperiksa, {{ j.tidak_layak }} tidak layak">
+        <div class="stack" style="height: {{ (j.total / max_jam * 100)|round }}%">
+          <i class="s-bad" style="flex: {{ j.tidak_layak }}"></i>
+          <i class="s-warn" style="flex: {{ j.cek }}"></i>
+          <i class="s-ok" style="flex: {{ j.layak }}"></i>
+        </div>
+        <span class="num-top">{{ j.total }}</span>
+        <span class="lbl">{{ j.jam }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="key"><span><i class="s-ok"></i>Layak</span><span><i class="s-bad"></i>Tidak layak</span><span><i class="s-warn"></i>Belum diputuskan</span></div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Keputusan sistem yang diubah petugas</h2>
+  {% if diubah %}
+  <p class="muted small">{{ diubah|length }} dari {{ rekap.total }} pemeriksaan ({{ (diubah|length / rekap.total)|pct }}). Kalau angkanya terus naik, kondisi foto atau model perlu dicek.</p>
+  <table class="table">
+    <thead><tr><th>No.</th><th>Jam</th><th>Jenis</th><th>Sistem</th><th>Petugas</th><th>Catatan</th></tr></thead>
+    <tbody>
+    {% for r in diubah %}
+      <tr>
+        <td class="mono"><a href="{{ url_for('detail', iid=r.id) }}">{{ r.id }}</a></td>
+        <td>{{ r.jam }}</td>
+        <td>{{ r.buah_teks }}</td>
+        <td><span class="badge {{ r.status_sistem }}">{{ STATUS_TEKS[r.status_sistem] }}</span></td>
+        <td><span class="badge {{ r.status }}">{{ r.status_teks }}</span></td>
+        <td>{{ r.catatan or '' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Tidak ada. Semua keputusan sistem diterima petugas.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
