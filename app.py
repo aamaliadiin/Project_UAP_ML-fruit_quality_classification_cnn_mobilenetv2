@@ -450,6 +450,9 @@ CSS = """
 header[data-testid="stHeader"] { background: transparent; }
 /* halaman berhenti mantap di ujung atas/bawah, tanpa efek mantul dari touchpad */
 html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { overscroll-behavior: none; }
+/* scrollbar halaman disembunyikan (halaman tetap bisa di-scroll); bawaan Streamlit muncul-hilang dan terpotong kepala halaman */
+html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, [data-testid="stAppViewContainer"]::-webkit-scrollbar, [data-testid="stMain"]::-webkit-scrollbar { display: none; width: 0; height: 0; }
 #MainMenu, footer, [data-testid="stDecoration"], [data-testid="stStatusWidget"] { visibility: hidden; height: 0; }
 .result p, .result div, .guess p, .hero p, .fstat span, .model p { margin-bottom: 0; }
 .result ul, .result li, .mistakes, .mistakes li, .tips, .tips li { margin: 0 !important; }
