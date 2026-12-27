@@ -98,7 +98,31 @@ def predict(cam_model, img: Image.Image):
         "confidence": float(probs[top]),
         "top3": [{"label": CLASSES[int(i)]["display_name"], "p": float(probs[int(i)])} for i in order[:3]],
         "cam": cam,
+        "fitur": conv_out[0].numpy().mean(axis=(0, 1)),   # rata-rata peta fitur, dipakai cek "mirip buah atau bukan"
     }
+
+
+# Cek ringan "foto ini mirip buah yang dikenal atau bukan", tanpa melatih ulang model.
+# model/referensi_fitur.npz berisi fitur MobileNetV2 dari 500 foto data/demo (sudah dinormalisasi).
+# Kemiripan = rata-rata cosine 3 foto referensi paling mirip. Di foto demo (leave-one-out) nilainya
+# paling rendah 0,60, sedangkan wajah, hewan, dan benda lain yang dicoba paling tinggi 0,53.
+REF_PATH = MODEL_DIR / "referensi_fitur.npz"
+
+
+def _referensi():
+    if not REF_PATH.exists():
+        return None
+    z = np.load(REF_PATH)
+    return {"fitur": z["fitur"].astype(np.float32), "model": str(z["model"]), "k": int(z["k"]), "batas": float(z["batas"])}
+
+
+def kemiripan(fitur, model_name, ref):
+    """Nilai 0-1; None kalau tidak bisa dihitung (misalnya model CNN custom atau file referensi tidak ada)."""
+    if ref is None or model_name != ref["model"] or fitur is None or fitur.shape[0] != ref["fitur"].shape[1]:
+        return None
+    v = fitur / (np.linalg.norm(fitur) + 1e-8)
+    s = np.sort(ref["fitur"] @ v)[::-1]
+    return float(s[:ref["k"]].mean())
 
 
 def thumb(img, size=360):
@@ -187,10 +211,29 @@ def settings():
     return {"model": model, "ambang": float(get_setting("ambang", DEFAULT_THRESHOLD))}
 
 
-def _jpeg(img):
+def _jpeg(img, quality=85):
     buf = io.BytesIO()
-    img.save(buf, format="JPEG", quality=85)
+    img.save(buf, format="JPEG", quality=quality)
     return buf.getvalue()
+
+
+def _mini(data, size=280):
+    """Versi kecil foto riwayat untuk polaroid, supaya data yang dikirim tiap pindah halaman lebih ringan."""
+    return _jpeg(open_image(data).resize((size, size), Image.BILINEAR), quality=80)
+
+
+_MINI_CACHE = {}
+
+
+def _uri_kecil(path, mtime, size):
+    """Gambar bawaan (foto contoh, galeri salah tebak) diperkecil sesuai ukuran tampilnya lalu disimpan."""
+    key = (path, mtime, size)
+    if key not in _MINI_CACHE:
+        if len(_MINI_CACHE) > 600:
+            _MINI_CACHE.clear()
+        img = open_image(Path(path).read_bytes())
+        _MINI_CACHE[key] = "data:image/jpeg;base64," + base64.b64encode(_jpeg(img.resize((size, size), Image.BILINEAR), 80)).decode()
+    return _MINI_CACHE[key]
 
 
 def simpan(img, hasil, model_name, nama_file, sumber, label_asli=None):
@@ -200,7 +243,7 @@ def simpan(img, hasil, model_name, nama_file, sumber, label_asli=None):
     ss._riwayat.append({
         "id": new_id, "waktu": datetime.now(WIB).strftime("%Y-%m-%d %H:%M:%S"), "nama_file": nama_file,
         "sumber": sumber, "label_asli": label_asli, "model": model_name, "pred_label": hasil["label"]["label"],
-        "keyakinan": hasil["confidence"], "top3": json.dumps(hasil["top3"]),
+        "keyakinan": hasil["confidence"], "top3": json.dumps(hasil["top3"]), "kemiripan": hasil.get("kemiripan"),
         "img_bytes": _jpeg(thumb(img)), "cam_bytes": _jpeg(overlay(img, hasil["cam"])),
     })
     del ss._riwayat[:-BATAS_RIWAYAT]
@@ -208,12 +251,16 @@ def simpan(img, hasil, model_name, nama_file, sumber, label_asli=None):
 
 
 def row_dict(r, ambang):
+    if "mini_bytes" not in r:   # dibuat sekali saja per foto
+        r["mini_bytes"] = _mini(r["img_bytes"])
     d = dict(r)
     lab = LABEL[d["pred_label"]]
     d.update(
         buah=lab["fruit_id"], buah_key=lab["fruit"], kondisi=lab["quality"], warna=WARNA.get(lab["fruit"], "#7a7067"),
-        ragu=d["keyakinan"] < ambang, top3=json.loads(d["top3"]) if d.get("top3") else [],
+        bukan_buah=d.get("kemiripan") is not None and d["kemiripan"] < BATAS_MIRIP,
+        ragu=d["keyakinan"] < ambang or (d.get("kemiripan") is not None and d["kemiripan"] < BATAS_MIRIP), top3=json.loads(d["top3"]) if d.get("top3") else [],
         asli=LABEL.get(d.get("label_asli")), img=d["img_bytes"], cam=d["cam_bytes"],
+        mini=r["mini_bytes"],
         tanggal=d["waktu"][:10], jam=d["waktu"][11:16],
     )
     d["benar"] = (d["label_asli"] == d["pred_label"]) if d.get("label_asli") else None
@@ -356,8 +403,12 @@ BALON = {
     ("orange", "bad"): ["Ada bagian yang mulai busuk nih. Pisahin aku, jamur bisa pindah ke jeruk lain.",
                         "Aku udah lewat masanya... jangan dicampur sama yang masih bagus ya."],
 }
-BALON_RAGU = ["Hmm, model kurang yakin sama aku. Coba foto ulang dengan cahaya lebih terang dan aku di tengah, ya?",
-              "Aduh, model masih ragu nih. Foto aku sekali lagi, taruh di tengah dan cari tempat yang terang, yuk."]
+BALON_RAGU = ["Model cuma kenal apel, pisang, jambu biji, jeruk nipis, dan jeruk. Kalau ini memang salah satunya, coba foto ulang dengan cahaya terang dan buahnya di tengah.",
+              "Hmm, foto ini kurang mirip dengan buah yang dikenal model. Kalau ini memang buah, foto sekali lagi di tempat yang terang, buahnya di tengah."]
+CATATAN_BUKAN_BUAH = ("Persentase disembunyikan karena foto ini kurang mirip dengan buah yang dikenal. "
+                      "Peluang 10 kelas selalu berjumlah 100%, jadi angka tinggi belum tentu berarti fotonya buah.")
+JUDUL_RAGU = "Belum yakin"
+SUB_RAGU = "Mungkin ini bukan buah yang dikenal"
 
 
 # Kalimat penjelasan lama di bawah balon. Dimatikan supaya keterangannya tidak dobel; ubah ke True untuk memunculkannya lagi.
@@ -412,6 +463,11 @@ p, li, label, span { color: var(--ink); }
 [class*="st-key-nav_"] a p, [class*="st-key-nav_"] a span, [class*="st-key-nav_"] .stButton > button p { color: var(--soft) !important; font-size: .93rem; }
 [class*="st-key-nav_"][class*="_on"] a, [class*="st-key-nav_"][class*="_on"] .stButton > button { background: var(--ink) !important; border-color: var(--ink); }
 [class*="st-key-nav_"][class*="_on"] a p, [class*="st-key-nav_"][class*="_on"] a span, [class*="st-key-nav_"][class*="_on"] .stButton > button p { color: #fff8ec !important; }
+/* begitu menu diklik: pil yang dituju langsung gelap, pil lama kembali terang (sebelum halaman baru datang) */
+[class*="st-key-nav_"].tekan .stButton > button { background: var(--ink) !important; border-color: var(--ink); }
+[class*="st-key-nav_"].tekan .stButton > button p { color: #fff8ec !important; }
+[class*="st-key-nav_"].lepas .stButton > button { background: var(--paper) !important; border-color: var(--line); }
+[class*="st-key-nav_"].lepas .stButton > button p { color: var(--soft) !important; }
 
 .brand { display:flex; align-items:center; gap:10px; font-family:var(--serif); font-weight:700; font-size:1.35rem; margin: 0 0 .4rem; }
 .brand svg + svg { margin-left:-12px; transform: rotate(12deg); }
@@ -471,6 +527,11 @@ p, li, label, span { color: var(--ink); }
 .r-name { margin:0 !important; font-size:.85rem !important; text-transform:uppercase; letter-spacing:.1em; color:var(--soft) !important; font-weight:600; }
 .r-verdict { margin:0 !important; font-family:var(--serif); font-size:2rem !important; font-weight:700; line-height:1.1; }
 .r-verdict.good { color:var(--good) !important; } .r-verdict.bad { color:var(--bad) !important; }
+.r-verdict.ragu { color:var(--sun) !important; }
+.r-sub { margin:4px 0 0 !important; color:var(--soft) !important; font-size:.92rem !important; }
+.cmp-k.ragu { color:var(--sun) !important; }
+.pct-hide { background:var(--sun-bg); color:#7a5410 !important; border-radius:12px; padding:10px 14px; font-size:.88rem !important; margin:6px 0 0 !important; }
+.mini-stamp.ragu { color:var(--sun) !important; }
 .ring { position:relative; width:74px; height:74px; }
 .ring svg { width:100%; height:100%; transform:rotate(-90deg); }
 .ring circle { fill:none; stroke-width:6; }
@@ -837,7 +898,9 @@ p, li, label, span { color: var(--ink); }
   .st-key-navmenu { display:none !important; }
   .st-key-burger { display:flex !important; justify-content:flex-end; }
   /* tombol Ganti contoh selebar tulisannya saja */
-  .st-key-goldbtn_ganti .stButton > button { width:auto !important; min-width:160px; padding:0 1.8rem !important; }
+  .st-key-goldbtn_ganti .stButton > button, .st-key-goldbtn_terakhir .stButton > button,
+  .st-key-goldbtn_semua .stButton > button { width:auto !important; min-width:160px; padding:0 1.8rem !important; }
+  .st-key-goldbtn_semua .stButton { display:flex; justify-content:center; }
 }
 @media (min-width: 481px) and (max-width: 640px) {
   .st-key-samples [data-testid="stHorizontalBlock"]:has(.sample) { gap:.6rem !important; }
@@ -861,6 +924,15 @@ def get_model(name, ori=False):
     return load_model(name, ori)
 
 
+@st.cache_resource(show_spinner=False)
+def get_referensi():
+    return _referensi()
+
+
+_REF0 = get_referensi()
+BATAS_MIRIP = _REF0["batas"] if _REF0 else 0.0
+
+
 def ss_default(**kw):
     for k, v in kw.items():
         st.session_state.setdefault(k, v)
@@ -875,7 +947,7 @@ def kartu_hasil(r, tebakan=None):
     baik = r["kondisi"] == "good"
     kalimat = ("Kulitnya kelihatan mulus, belum ada tanda busuk yang menonjol. Aman untuk dijual atau dimakan."
                if baik else "Ada bagian yang kelihatan busuk, memar, atau berjamur. Sebaiknya dipisahkan dari yang masih bagus.")
-    off = 169.6 * (1 - r["keyakinan"])
+    off = 169.6 * (1 - (0 if r["bukan_buah"] else r["keyakinan"]))
     vs = ""
     if r["asli"]:
         def row(k, v, ok=None):
@@ -891,17 +963,22 @@ def kartu_hasil(r, tebakan=None):
         f'<em>{"<1%" if t["p"] < 0.01 else pct(t["p"])}</em></li>' for t in r["top3"])
     muka = "bingung" if r["ragu"] else ("senang" if baik else "lemas")
     ragu = '<p class="warn">Model kurang yakin sama foto ini. Coba foto ulang dengan cahaya lebih terang dan buah di tengah.</p>' if r["ragu"] else ""
+    if r["ragu"]:   # keyakinan di bawah batas: jangan tampilkan vonis bagus/busuk
+        judul_hasil = (f'<p class="r-name">Paling mirip: {esc(r["buah"])}</p><p class="r-verdict ragu">{JUDUL_RAGU}</p>'
+                       f'<p class="r-sub">{SUB_RAGU}</p>')
+    else:
+        judul_hasil = f'<p class="r-name">{esc(r["buah"])}</p><p class="r-verdict {r["kondisi"]}">{"Masih bagus" if baik else "Sudah busuk"}</p>'
     return f"""
-<div class="result {r['kondisi']}" style="--fruit:{r['warna']}">
+<div class="result {'ragu' if r['ragu'] else r['kondisi']}" style="--fruit:{r['warna']}">
   <div class="result-top">
     <div class="r-icon">{ikon_muka(r['buah_key'], 60, muka)}{LALAT if muka == "lemas" else ""}</div>
-    <div><p class="r-name">{esc(r['buah'])}</p><p class="r-verdict {r['kondisi']}">{'Masih bagus' if baik else 'Sudah busuk'}</p></div>
+    <div>{judul_hasil}</div>
     <div class="ring"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="track"/>
       <circle cx="32" cy="32" r="27" class="val {'low' if r['ragu'] else ''}" style="stroke-dashoffset:{off:.1f}"/></svg>
-      <span>{pct(r['keyakinan'])}</span></div>
+      <span>{'?' if r['bukan_buah'] else pct(r['keyakinan'])}</span></div>
   </div>
   {balon(r)}{f'<p class="r-sentence">{kalimat}</p>{ragu}' if KALIMAT_LAMA else ''}{vs}
-  <p class="sec">Peluang tiap kelas</p><ul class="bars">{bars}</ul>
+  {f'<p class="sec">Peluang tiap kelas</p><p class="pct-hide">{CATATAN_BUKAN_BUAH}</p>' if r['bukan_buah'] else f'<p class="sec">Peluang tiap kelas</p><ul class="bars">{bars}</ul>'}
   <p class="saved">Tersimpan di riwayat · {esc(r['model'])}</p>
 </div>"""
 
@@ -942,10 +1019,17 @@ def panel_empat(r, hasil):
                   f'<div class="cmp-head"><b>{esc(h["model"])}</b></div><p class="cmp-data {"ori" if h["ori"] else "aug"}">{data}</p>'
                   f'<div class="cmp-img"><img src="{h["cam"]}" alt="Grad-CAM {esc(h["model"])} {data}"></div>'
                   f'<div class="cmp-verdict">{ikon(lab["fruit"], 26)}<div><p class="r-name">{esc(lab["fruit_id"])}</p>'
-                  f'<p class="cmp-k {k}">{"Masih bagus" if k == "good" else "Sudah busuk"}</p></div>'
-                  f'<p class="cmp-conf"><b>{pct(h["confidence"], 1)}</b><span>yakin</span></p></div></div>')
+                  f'{vonis(k, h["confidence"], r["bukan_buah"])}</div>'
+                  + ('<p class="cmp-conf"><b>?</b></p></div></div>' if r["bukan_buah"] else
+                     f'<p class="cmp-conf"><b>{pct(h["confidence"], 1)}</b><span>yakin</span></p></div></div>'))
     label = {h["label"] for h in hasil}
-    if len(label) == 1:
+    if r["bukan_buah"]:
+        pesan = ('<b>Foto ini kurang mirip dengan buah yang dikenal.</b> Semua model tetap memilih salah satu dari 10 kelas, '
+                 'jadi vonis dan persentasenya disembunyikan. Grad-CAM tetap ditampilkan untuk melihat bagian yang diperhatikan.')
+    elif r["ragu"]:
+        pesan = ('<b>Hasil utama belum yakin.</b> Lihat keyakinan tiap skenario. Kalau semuanya rendah, '
+                 'kemungkinan foto ini bukan buah yang dikenal atau perlu difoto ulang.')
+    elif len(label) == 1:
         lab = LABEL[hasil[0]["label"]]
         pesan = (f'<b>Keempat skenario sepakat:</b> {esc(lab["fruit_id"])}, '
                  f'{"masih bagus" if lab["quality"] == "good" else "sudah busuk"}. Bandingkan Grad-CAM-nya: '
@@ -954,13 +1038,20 @@ def panel_empat(r, hasil):
         beda = [f'{esc(h["model"])} ({"asli saja" if h["ori"] else "asli + augmentasi"})' for h in hasil
                 if h["label"] != r["pred_label"]]
         pesan = f'<b>Tidak semua sepakat.</b> Yang berbeda dari hasil utama: {", ".join(beda)}.'
-    return (f'<div class="cmp"><div class="cmp-banner {"ok" if len(label) == 1 else "beda"}">{pesan}</div>'
+    return (f'<div class="cmp"><div class="cmp-banner {"ok" if len(label) == 1 and not r["ragu"] else "beda"}">{pesan}</div>'
             f'<div class="cmp-grid four">{kartu}</div>'
             f'<p class="note">Satu foto belum cukup untuk menyimpulkan pengaruh augmentasi. Angka dari 1.624 foto test '
             f'ada di halaman Tentang model.</p></div>')
 
 
-def kolom_model(nama, label, conf, top3, cam_src, utama):
+def vonis(k, conf, sembunyi=False):
+    """Teks kondisi di kartu pembanding; di bawah batas kurang yakin (atau foto bukan buah) tidak ada vonis bagus/busuk."""
+    if sembunyi or conf < settings()["ambang"]:
+        return f'<p class="cmp-k ragu">{JUDUL_RAGU}</p>'
+    return f'<p class="cmp-k {k}">{"Masih bagus" if k == "good" else "Sudah busuk"}</p>'
+
+
+def kolom_model(nama, label, conf, top3, cam_src, utama, sembunyi=False):
     lab = LABEL[label]
     k = lab["quality"]
     warna = WARNA.get(lab["fruit"], "#7a7067")
@@ -971,24 +1062,30 @@ def kolom_model(nama, label, conf, top3, cam_src, utama):
             f'<div class="cmp-head"><b>{esc(nama)}</b><span>{"hasil utama" if utama else "pembanding"}</span></div>'
             f'<div class="cmp-img"><img src="{cam_src}" alt="Grad-CAM {esc(nama)}"></div>'
             f'<div class="cmp-verdict">{ikon(lab["fruit"], 34)}<div><p class="r-name">{esc(lab["fruit_id"])}</p>'
-            f'<p class="cmp-k {k}">{"Masih bagus" if k == "good" else "Sudah busuk"}</p></div>'
-            f'<p class="cmp-conf"><b>{pct(conf, 1)}</b><span>yakin</span></p></div>'
-            f'<ul class="bars">{bars}</ul></div>')
+            f'{vonis(k, conf, sembunyi)}</div>'
+            + ('<p class="cmp-conf"><b>?</b></p></div>' if sembunyi else f'<p class="cmp-conf"><b>{pct(conf, 1)}</b><span>yakin</span></p></div>')
+            + (f'<p class="pct-hide">{CATATAN_BUKAN_BUAH}</p></div>' if sembunyi else f'<ul class="bars">{bars}</ul></div>'))
 
 
 def panel_banding(r, b):
     sama = b["label"] == r["pred_label"]
     k_sama = LABEL[b["label"]]["quality"] == r["kondisi"]
-    if sama:
+    if r["bukan_buah"]:
+        pesan = ('<b>Foto ini kurang mirip dengan buah yang dikenal.</b> Kedua model tetap memilih salah satu dari 10 kelas, '
+                 'jadi vonis dan persentasenya disembunyikan. Grad-CAM tetap ditampilkan untuk melihat bagian yang diperhatikan.')
+    elif r["ragu"]:
+        pesan = ('<b>Hasil utama belum yakin.</b> Lihat juga keyakinan model pembanding. Kalau dua-duanya rendah, '
+                 'kemungkinan foto ini bukan buah yang dikenal atau perlu difoto ulang.')
+    elif sama:
         pesan = (f'<b>Keduanya sepakat:</b> {esc(r["buah"])}, {"masih bagus" if r["kondisi"] == "good" else "sudah busuk"}. '
                  'Coba lihat Grad-CAM-nya, bagian yang diperhatikan tiap model bisa beda.')
     elif k_sama:
         pesan = '<b>Beda pendapat soal jenis buah</b>, tapi sama-sama menilai kondisinya ' + ("masih bagus." if r["kondisi"] == "good" else "sudah busuk.")
     else:
         pesan = '<b>Beda pendapat.</b> Kalau dua model nggak sepakat, sebaiknya foto diulang dengan cahaya lebih terang.'
-    kiri = kolom_model(r["model"], r["pred_label"], r["keyakinan"], r["top3"], to_data_uri(r["cam"]), True)
-    kanan = kolom_model(b["model"], b["label"], b["confidence"], b["top3"], b["cam"], False)
-    return (f'<div class="cmp"><div class="cmp-banner {"ok" if sama else "beda"}">{pesan}</div>'
+    kiri = kolom_model(r["model"], r["pred_label"], r["keyakinan"], r["top3"], to_data_uri(r["cam"]), True, r["bukan_buah"])
+    kanan = kolom_model(b["model"], b["label"], b["confidence"], b["top3"], b["cam"], False, r["bukan_buah"])
+    return (f'<div class="cmp"><div class="cmp-banner {"ok" if sama and not r["ragu"] else "beda"}">{pesan}</div>'
             f'<div class="cmp-grid">{kiri}{kanan}</div>'
             f'<p class="note">Gambar di atas adalah Grad-CAM: makin merah, makin berpengaruh ke keputusan model. '
             f'Pembanding dihitung dari foto yang tersimpan dan tidak menambah riwayat.</p></div>')
@@ -996,8 +1093,10 @@ def panel_banding(r, b):
 
 def bingkai(src, kondisi=None, warna=None, scan=False):
     stamp = f'<div class="stamp {kondisi}">{"Bagus" if kondisi == "good" else "Busuk"}</div>' if kondisi else ""
-    deg = ikon_muka(random.choice(list(BUAH)) if BUAH else "orange", 34, "deg") if scan else ""
-    pindai = f'<div class="scan"><i></i><span>{deg}Deg-degan, lagi diperhatikan…</span></div>' if scan else ""
+    # ikon kaca pembesar netral: sebelum hasil keluar belum ada tebakan buah apa pun
+    lup = ('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff8ec" stroke-width="2.2" stroke-linecap="round">'
+           '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>') if scan else ""
+    pindai = f'<div class="scan"><i></i><span>{lup}Sebentar, lagi diperhatikan…</span></div>' if scan else ""
     gaya = f' style="--fruit:{warna}"' if warna else ""
     kelas = "frame tinted" if warna else "frame"
     return f'<div class="{kelas}"{gaya}><img src="{src}" alt="foto buah">{pindai}{stamp}</div>'
@@ -1006,9 +1105,10 @@ def bingkai(src, kondisi=None, warna=None, scan=False):
 def polaroid(r, i):
     rot = [-2, 1.5, -.5][i % 3]
     benar = "" if r["benar"] is None else (" · sesuai label" if r["benar"] else " · meleset")
-    return (f'<div class="polaroid" style="--tape:{r["warna"]};--r:{rot}deg"><img src="{to_data_uri(r["img"])}" alt="">'
-            f'<i class="mini-stamp {r["kondisi"]}">{"bagus" if r["kondisi"] == "good" else "busuk"}</i>'
-            f'<span class="cap">{esc(r["buah"])}</span><small>{r["jam"]} · yakin {pct(r["keyakinan"])}{benar}</small></div>')
+    return (f'<div class="polaroid" style="--tape:{r["warna"]};--r:{rot}deg"><img src="{to_data_uri(r["mini"])}" alt="">'
+            + ('<i class="mini-stamp ragu">belum yakin</i>' if r["ragu"] else
+               f'<i class="mini-stamp {r["kondisi"]}">{"bagus" if r["kondisi"] == "good" else "busuk"}</i>')
+            + f'<span class="cap">{esc(r["buah"])}{"?" if r["ragu"] else ""}</span><small>{r["jam"]} · {"kurang mirip buah" if r["bukan_buah"] else "yakin " + pct(r["keyakinan"])}{benar}</small></div>')
 
 
 def foto_compare(r, key):
@@ -1016,7 +1116,7 @@ def foto_compare(r, key):
     ph = st.empty()
     x = st.slider("Geser garisnya: kiri Grad-CAM, kanan foto asli. Makin merah, makin berpengaruh ke keputusan model.",
                   0, 100, 50, key=key)
-    ph.markdown(bingkai(to_data_uri(compare(Image.open(io.BytesIO(r["img"])), Image.open(io.BytesIO(r["cam"])), x)), r["kondisi"], r["warna"]),
+    ph.markdown(bingkai(to_data_uri(compare(Image.open(io.BytesIO(r["img"])), Image.open(io.BytesIO(r["cam"])), x)), None if r["ragu"] else r["kondisi"], r["warna"]),
                 unsafe_allow_html=True)
 
 
@@ -1139,6 +1239,7 @@ def proses_antrian(ph):
         return False
     ss.sumber_foto = "Upload foto"   # matikan kamera setelah foto diambil
     ph.markdown(bingkai(job["preview"], scan=True), unsafe_allow_html=True)
+    st.empty()   # menggantikan kartu upload lama di bawahnya, supaya fotonya tidak tampil dobel selama dipindai
     if job["sumber"] == "contoh":   # klik dari foto contoh di bawah: gulir ke atas supaya animasinya terlihat
         components.html("<script>const f=window.parent.document.querySelector('.scan');"
                         "if(f){f.closest('.frame').scrollIntoView({behavior:'smooth',block:'center'});}</script>", height=0)
@@ -1146,6 +1247,8 @@ def proses_antrian(ph):
     cfg = settings()
     img = open_image(job["data"])
     hasil = predict(get_model(cfg["model"]), img)
+    ref = get_referensi()
+    hasil["kemiripan"] = kemiripan(hasil["fitur"], cfg["model"], ref)
     r = simpan(img, hasil, cfg["model"], job["nama"], job["sumber"], job.get("label"))
     sisa = 1.1 - (time.time() - t0)   # biar animasi pindai sempat terlihat
     if sisa > 0:
@@ -1307,7 +1410,7 @@ Bisa untuk {', '.join(nama[:-1])}, dan {nama[-1]}.</p>
                     i = start + j
                     with cols[j]:
                         rot = [-2.5, 2, -1, 2.5, -1.5][i % 5]
-                        html(f'<div class="sample" style="--r:{rot}deg"><img src="{to_data_uri(thumb(open_image(Path(path).read_bytes()), 320))}" alt="contoh"></div>')
+                        html(f'<div class="sample" style="--r:{rot}deg"><img src="{_uri_kecil(path, Path(path).stat().st_mtime, 280)}" alt="contoh"></div>')
                         if st.button("Cek foto ini", key=f"contoh{i}", use_container_width=True):
                             ss.hasil_id = None; ss.tebakan = None
                             if tebak:
@@ -1720,7 +1823,7 @@ def galeri_salah_tebak(ambang):
 
     def gambar(nama):
         p = SALAH_DIR / nama
-        return _uri_file(str(p), p.stat().st_mtime)
+        return _uri_kecil(str(p), p.stat().st_mtime, 240)
 
     kartu = []
     for k in items:
@@ -1864,7 +1967,14 @@ components.html(
     # (pendengar dipasang ulang tiap iframe dimuat, karena pendengar dari iframe lama ikut mati)
     "if(w.__gulirCekBuah)w.document.removeEventListener('click',w.__gulirCekBuah,true);"
     "w.__gulirCekBuah=e=>{if(e.target.closest('[class*=\"st-key-menu_\"] button,[class*=\"st-key-ke_\"] button')){"
-    "const mm=w.document.querySelector('[data-testid=\"stMain\"]');if(mm)mm.scrollTo({top:0});}};"
+    "const mm=w.document.querySelector('[data-testid=\"stMain\"]');if(mm)mm.scrollTo({top:0});"
+    # menu yang diklik langsung tampak aktif, tanpa menunggu balasan server
+    "const n=e.target.closest('[class*=\"st-key-nav_\"],[class*=\"st-key-bnav_\"]');"
+    "if(n&&!/_on\\b/.test(n.className)){w.document.querySelectorAll('[class*=\"st-key-nav_\"],[class*=\"st-key-bnav_\"]')"
+    ".forEach(x=>{x.classList.remove('tekan');if(/_on\\b/.test(x.className))x.classList.add('lepas');});"
+    "w.document.querySelectorAll('[class*=\"st-key-nav_\"],[class*=\"st-key-bnav_\"]').forEach(x=>{"
+    "if(x.className.match(/st-key-b?nav_(\\w+?)(_on)?\\b/)[1]===n.className.match(/st-key-b?nav_(\\w+?)(_on)?\\b/)[1])x.classList.add('tekan');});}"
+    "}};"
     "w.document.addEventListener('click',w.__gulirCekBuah,true);</script>",
     height=0)
 

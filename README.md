@@ -7,7 +7,7 @@
 [![Streamlit](https://img.shields.io/badge/Streamlit-app-red.svg)](https://streamlit.io/)
 [![PDM](https://img.shields.io/badge/PDM-package%20manager-blueviolet.svg)](https://pdm-project.org/)
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-buka%20aplikasi-success)](https://LINK-LIVE-DEMO-DI-SINI)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-buka%20aplikasi-success)](https://klasifikasi-kualitas-buah.streamlit.app)
 
 ![Best accuracy](https://img.shields.io/badge/Best%20accuracy-99.63%25-brightgreen)
 ![Models](https://img.shields.io/badge/Models-2-blue)
@@ -683,6 +683,7 @@ Model hasil training sudah tersedia di folder `model/`:
 - `model/cnn_fruitnet.keras`
 - `model/*_fp16.tflite` (versi ringan)
 - `model/label_map.json` dan `model/model_config.json`
+- `model/referensi_fitur.npz` (fitur MobileNetV2 dari 500 foto `data/demo/`, dipakai aplikasi untuk cek "mirip buah atau bukan")
 
 ### Langkah 4 (opsional): Melatih Ulang
 
@@ -730,9 +731,7 @@ print(labels[best]["display_name"], f"{probs[best]:.1%}")
 
 Aplikasi web dapat dicoba di:
 
-**[https://LINK-LIVE-DEMO-DI-SINI](https://LINK-LIVE-DEMO-DI-SINI)**
-
-<!-- Ganti kedua LINK-LIVE-DEMO-DI-SINI di atas dan di badge Live Demo paling atas dengan link deploy kamu. -->
+**[https://klasifikasi-kualitas-buah.streamlit.app](https://klasifikasi-kualitas-buah.streamlit.app)**
 
 Gambar untuk mencoba tersedia di folder `data/demo/` (50 gambar per kelas).
 
@@ -792,7 +791,7 @@ Hal-hal berikut perlu diingat saat membaca hasil model dan memakai aplikasinya.
 
 **Dari sisi model dan data**
 
-1. **Hanya mengenal 5 jenis buah.** Model selalu memilih salah satu dari 10 kelas (apel, pisang, jambu biji, jeruk nipis, jeruk × baik/buruk). Foto buah lain, atau foto yang bukan buah, tetap akan ditebak sebagai salah satu kelas itu. Aplikasi hanya memberi peringatan "kurang yakin" kalau confidence di bawah 0,7, tidak menolak fotonya.
+1. **Hanya mengenal 5 jenis buah.** Model selalu memilih salah satu dari 10 kelas (apel, pisang, jambu biji, jeruk nipis, jeruk × baik/buruk). Foto buah lain, atau foto yang bukan buah, tetap akan ditebak sebagai salah satu kelas itu. Karena confidence saja tidak cukup (wajah dan benda lain bisa mendapat confidence di atas 0,9), aplikasi Streamlit juga membandingkan fitur MobileNetV2 foto dengan fitur 500 foto `data/demo/` (disimpan di `model/referensi_fitur.npz`). Kalau kemiripannya di bawah 0,56, atau confidence di bawah 0,7, aplikasi tidak menampilkan vonis baik/buruk dan menulis "Belum yakin, mungkin ini bukan buah yang dikenal". Pada foto demo nilai kemiripan paling rendah 0,60, sedangkan 25 foto bukan buah yang dicoba (wajah, hewan, benda, tekstur) paling tinggi 0,53. Cek ini hanya perkiraan: foto buah dengan latar yang sangat berbeda dari FruitNet bisa ikut dianggap belum yakin, dan benda yang mirip buah masih bisa lolos. Cek ini hanya berlaku untuk MobileNetV2.
 2. **Akurasi diukur pada foto dari dataset yang sama.** Angka 99,63% (test set) dan 99,40% (data demo) sama-sama berasal dari FruitNet, yang difoto dengan cara dan latar yang mirip. Akurasi pada foto ponsel sehari-hari dengan latar, pencahayaan, dan varietas yang berbeda **belum diuji**, dan bisa lebih rendah.
 3. **Hanya menilai tampilan luar.** Kualitas ditebak dari warna, bercak, dan tekstur kulit di foto. Kerusakan di dalam buah, rasa, atau tingkat kematangan yang tidak terlihat dari luar tidak bisa dideteksi.
 4. **Kualitas hanya dua tingkat**, baik atau buruk. Buah yang mulai layu atau setengah busuk tetap dipaksa masuk ke salah satunya.
