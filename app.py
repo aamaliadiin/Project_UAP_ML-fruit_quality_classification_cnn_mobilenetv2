@@ -104,8 +104,9 @@ def predict(cam_model, img: Image.Image):
 # Cek "foto buah atau bukan", terpisah dari model 10 kelas (yang selalu memilih salah satu buah).
 # Fitur diambil dari MobileNetV2 bawaan ImageNet (belum dilatih ulang, jadi masih mengenal benda umum),
 # lalu regresi logistik kecil di model/cek_buah.npz memberi peluang "ini foto buah". Regresi itu dilatih dengan
-# 500 foto data/demo sebagai buah dan 8.876 foto bukan buah (orang, wajah, potongan badan, hewan, benda,
-# ruangan) dari Imagenette, Caltech-101, dan PASCAL VOC 2007. Di bawah BATAS_BUAH dianggap bukan buah.
+# 100 foto data train FruitNet (plus versi cerminnya) sebagai buah dan 8.876 foto bukan buah (orang, wajah,
+# potongan badan, hewan, benda, ruangan) dari Imagenette, Caltech-101, dan PASCAL VOC 2007. Foto data/demo
+# tidak dipakai sama sekali. Di bawah BATAS_BUAH dianggap bukan buah.
 CEK_FITUR_PATH = MODEL_DIR / "mobilenetv2_imagenet_notop.h5"
 CEK_BUAH_PATH = MODEL_DIR / "cek_buah.npz"
 

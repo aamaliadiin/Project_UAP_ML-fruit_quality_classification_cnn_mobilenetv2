@@ -18,6 +18,7 @@
 ## Daftar Isi
 
 - [Ringkasan](#ringkasan)
+  - [Cek Poin Ketentuan UAP](#cek-poin-ketentuan-uap)
 - [Dataset](#dataset)
 - [Exploratory Data Analysis (EDA)](#exploratory-data-analysis-eda)
 - [Arsitektur Model](#arsitektur-model)
@@ -58,6 +59,24 @@ Keduanya dievaluasi dengan accuracy, precision, recall, F1 per kelas, confusion 
 - **Institusi:** Universitas Muhammadiyah Malang
 - **Jenis proyek:** Ujian Akhir Praktikum (UAP)
 - **Tema:** Agriculture
+
+### Cek Poin Ketentuan UAP
+
+Ketentuan diambil dari modul Ujian Akhir Praktikum Machine Learning (Final Exam v2.2) dan catatan kelas.
+
+| No | Ketentuan | Yang dilakukan di proyek ini | Bagian terkait | Status |
+|---:|---|---|---|---|
+| 1 | Dataset citra minimal 5.000 gambar dengan minimal 3 kelas target | 11.325 gambar FruitNet (CC BY 4.0), 10 kelas: 5 buah × baik/buruk | [Informasi Dataset](#informasi-dataset), [Distribusi Kelas](#distribusi-kelas) | Terpenuhi |
+| 2 | Augmentasi boleh, maksimal 1 : 4 (asli : augmentasi) | Augmentasi offline hanya pada data train, 1 salinan per gambar (7.577 : 7.577 = 1 : 1) | [Keseimbangan Kelas dan Augmentasi](#keseimbangan-kelas-dan-augmentasi) | Terpenuhi |
+| 3 | Minimal 2 model deep learning yang berbeda | CNN custom dilatih dari nol dan MobileNetV2 dengan transfer learning dari ImageNet | [Arsitektur Model](#arsitektur-model) | Terpenuhi |
+| 4 | Perbandingan model dengan accuracy dan F1 | Accuracy, precision, recall, macro F1, F1 per kelas, confusion matrix, dan uji McNemar pada test set 1.624 gambar | [Perbandingan Performa](#perbandingan-performa), [Performa per Kelas](#performa-per-kelas) | Terpenuhi |
+| 5 | Akurasi minimal 80% tanpa overfitting maupun underfitting | Akurasi test 99,57% (CNN custom) dan 99,63% (MobileNetV2); selisih train dan test 0,42 dan 0,37 poin | [Cek Overfitting](#cek-overfitting) | Terpenuhi |
+| 6 | Analisis kesalahan pada kelas yang salah diklasifikasi | Pola kesalahan, analisis confidence, dan contoh gambar salah untuk kedua model | [Analisis Kesalahan](#analisis-kesalahan-error-analysis) | Terpenuhi |
+| 7 | Explainable AI (Grad-CAM/SHAP/LIME), dianjurkan | Grad-CAM untuk kedua model (juga tampil di aplikasi web) dan LIME sebagai pembanding | [Interpretabilitas](#interpretabilitas-grad-cam-dan-lime) | Terpenuhi |
+| 8 | Aplikasi web dan deploy (Streamlit diperbolehkan) | Aplikasi Streamlit yang sudah online di Streamlit Community Cloud, plus versi Flask untuk dijalankan lokal | [Fitur Aplikasi Web](#fitur-aplikasi-web), [Live Demo](#live-demo) | Terpenuhi |
+| 9 | Demo langsung dengan data | 500 foto demo disisihkan sebelum pembagian data; aplikasi bisa mengecek foto contoh, foto unggahan, atau kamera | [Sanity Check pada Data Demo](#sanity-check-pada-data-demo) | Terpenuhi |
+| 10 | Memakai PDM | `pyproject.toml` untuk PDM, instalasi dengan `pdm install` | [Instalasi](#instalasi) | Terpenuhi |
+| 11 | Repository GitHub dengan README berisi deskripsi, instalasi, model, hasil, dan link live demo | README ini memuat semua bagian tersebut | [Ringkasan](#ringkasan), [Instalasi](#instalasi), [Arsitektur Model](#arsitektur-model), [Perbandingan Performa](#perbandingan-performa), [Live Demo](#live-demo) | Terpenuhi |
 
 ### Sorotan Proyek
 
@@ -791,7 +810,7 @@ Hal-hal berikut perlu diingat saat membaca hasil model dan memakai aplikasinya.
 
 **Dari sisi model dan data**
 
-1. **Hanya mengenal 5 jenis buah.** Model 10 kelas selalu memilih salah satu kelas (apel, pisang, jambu biji, jeruk nipis, jeruk × baik/buruk), bahkan untuk foto wajah atau benda, dan confidence-nya bisa tetap di atas 0,9. Karena itu aplikasi Streamlit menjalankan cek terpisah "foto buah atau bukan": fitur dari MobileNetV2 bawaan ImageNet (belum dilatih ulang) masuk ke regresi logistik yang dilatih dengan 500 foto `data/demo/` sebagai buah dan foto bukan buah (orang, potongan kepala dan badan, hewan, benda, ruangan) dari Imagenette, Caltech-101, dan PASCAL VOC 2007. Kalau peluang "foto buah" di bawah 0,5, aplikasi menulis "Ini bukan buah" tanpa menyebut nama buah, vonis, atau persentase. Untuk pengujian, cek ini dilatih dulu dengan sekitar 5.200 foto bukan buah, lalu diuji pada foto yang tidak dipakai melatihnya (kategori Caltech-101 dan foto PASCAL VOC yang berbeda): buah yang salah ditolak 4 dari 500 foto demo (validasi silang 5 lipat) dan 0 dari 98 foto data uji FruitNet lain; foto bukan buah yang lolos 5 dari 3.701 (0,14%), yaitu bola golf, lobster, dua platipus, dan satu foto pemandangan. Dari 400 foto wajah Caltech-101, 1.200 potongan orang/kepala/badan PASCAL VOC, dan 26 foto lain termasuk swafoto, tidak ada yang lolos. Keterbatasannya: semua contoh buah berasal dari FruitNet, jadi foto buah dengan latar atau cahaya yang sangat berbeda bisa ikut dianggap bukan buah; buah lain di luar 5 jenis (misalnya mangga) kemungkinan tetap lolos dan ditebak sebagai salah satu dari 5 jenis; benda bulat mirip buah masih bisa lolos; dan foto tangan kosong tidak diuji secara khusus (tangan hanya muncul di potongan foto orang). Versi yang dipakai aplikasi dilatih ulang dengan semua 8.876 foto bukan buah itu. Selain itu, kalau confidence model 10 kelas di bawah 0,7, aplikasi menulis "Belum yakin" tanpa vonis dan persentase.
+1. **Hanya mengenal 5 jenis buah.** Model 10 kelas selalu memilih salah satu kelas (apel, pisang, jambu biji, jeruk nipis, jeruk × baik/buruk), bahkan untuk foto wajah atau benda, dan confidence-nya bisa tetap di atas 0,9. Karena itu aplikasi Streamlit menjalankan cek terpisah "foto buah atau bukan": fitur dari MobileNetV2 bawaan ImageNet (belum dilatih ulang) masuk ke regresi logistik yang dilatih dengan 100 foto dari data train FruitNet (10 per kelas, ditambah versi cerminnya) sebagai buah dan foto bukan buah (orang, potongan kepala dan badan, hewan, benda, ruangan) dari Imagenette, Caltech-101, dan PASCAL VOC 2007. Kalau peluang "foto buah" di bawah 0,5, aplikasi menulis "Ini bukan buah" tanpa menyebut nama buah, vonis, atau persentase. Untuk pengujian, cek ini dilatih dulu dengan sekitar 5.200 foto bukan buah, lalu diuji pada foto yang tidak dipakai melatihnya (kategori Caltech-101 dan foto PASCAL VOC yang berbeda): buah yang salah ditolak 5 dari 500 foto `data/demo/` dan 2 dari 148 foto data uji FruitNet; foto bukan buah yang lolos 4 dari 3.701 (0,11%). Dari 400 foto wajah Caltech-101, 1.200 potongan orang/kepala/badan PASCAL VOC, dan 26 foto lain termasuk swafoto, tidak ada yang lolos. Keterbatasannya: semua contoh buah berasal dari FruitNet, jadi foto buah dengan latar atau cahaya yang sangat berbeda bisa ikut dianggap bukan buah; buah lain di luar 5 jenis (misalnya mangga) kemungkinan tetap lolos dan ditebak sebagai salah satu dari 5 jenis; benda bulat mirip buah masih bisa lolos; dan foto tangan kosong tidak diuji secara khusus (tangan hanya muncul di potongan foto orang). Versi yang dipakai aplikasi dilatih ulang dengan semua 8.876 foto bukan buah itu. Selain itu, kalau confidence model 10 kelas di bawah 0,7, aplikasi menulis "Belum yakin" tanpa vonis dan persentase.
 2. **Akurasi diukur pada foto dari dataset yang sama.** Angka 99,63% (test set) dan 99,40% (data demo) sama-sama berasal dari FruitNet, yang difoto dengan cara dan latar yang mirip. Akurasi pada foto ponsel sehari-hari dengan latar, pencahayaan, dan varietas yang berbeda **belum diuji**, dan bisa lebih rendah.
 3. **Hanya menilai tampilan luar.** Kualitas ditebak dari warna, bercak, dan tekstur kulit di foto. Kerusakan di dalam buah, rasa, atau tingkat kematangan yang tidak terlihat dari luar tidak bisa dideteksi.
 4. **Kualitas hanya dua tingkat**, baik atau buruk. Buah yang mulai layu atau setengah busuk tetap dipaksa masuk ke salah satunya.
