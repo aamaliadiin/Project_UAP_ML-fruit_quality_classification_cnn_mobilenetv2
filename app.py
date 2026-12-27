@@ -738,7 +738,8 @@ p, li, label, span { color: var(--ink); }
 [class*="st-key-gallery"] .polaroid small { font-size:.78rem; }
 
 /* ===== v2: tentang model ===== */
-.gbars { display:grid; gap:16px; }
+.gbars { display:grid; gap:16px; container-type:inline-size; }
+.hero-data { font-size:.86rem !important; color:var(--soft) !important; margin:4px 0 14px !important; max-width:34rem; }
 .gb-title { font-size:.8rem !important; text-transform:uppercase; letter-spacing:.1em; color:var(--soft) !important; margin:0 0 6px !important; }
 .gb-row { display:grid; grid-template-columns: 110px 1fr 72px; gap:10px; align-items:center; margin-bottom:6px; }
 .gb-lab { font-size:.88rem; }
@@ -883,6 +884,17 @@ p, li, label, span { color: var(--ink); }
 .cmp-col.mini .cmp-verdict { gap:6px; margin:10px 0 0; }
 .gb-row.wide { grid-template-columns: 210px 1fr 76px; }
 .gb-axis.wide { margin-left:220px; margin-right:86px; }
+/* kartu grafik sempit (split screen, HP): nama batang pindah ke atas batangnya supaya batang dan angka sumbu tidak terjepit */
+@container (max-width: 400px) {
+  .gb-row.wide { grid-template-columns: 1fr 72px; row-gap:2px; }
+  .gb-row.wide .gb-lab { grid-column: 1 / -1; font-size:.82rem; }
+  .gb-axis.wide { margin-left:0; margin-right:82px; }
+}
+@container (max-width: 300px) {
+  .gb-row:not(.wide) { grid-template-columns: 1fr 64px; row-gap:2px; }
+  .gb-row:not(.wide) .gb-lab { grid-column: 1 / -1; font-size:.82rem; }
+  .gb-axis:not(.wide) { margin-left:0; margin-right:74px; }
+}
 @media (max-width: 1100px) { .cmp-grid.four { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 900px) { .hero h1 { font-size:2.2rem !important; } .basket { height:180px; } .basket svg { width:60px; height:60px; } }
 .st-key-burger { display:none !important; }
@@ -1321,6 +1333,7 @@ def halaman_cek():
 <h1>Masih segar,<br>atau sudah <span class="scribble">lewat</span>?</h1>
 <p class="lead">Foto satu buah, lalu lihat jenisnya, kondisinya, dan bagian mana yang bikin model yakin.
 Bisa untuk {', '.join(nama[:-1])}, dan {nama[-1]}.</p>
+<p class="hero-data">Dilatih dan diuji dengan dataset FruitNet: 11.325 foto, 5 jenis buah, masing-masing kondisi baik dan buruk.</p>
 <div class="hero-chips">{''.join(f'<span class="chip-f" style="--fruit:{WARNA[k]}">{ikon(k, 20)}{BUAH[k]}</span>' for k in BUAH)}</div></div>""")
     with kanan:
         html(keranjang())
